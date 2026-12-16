@@ -6,8 +6,7 @@ import { formatAddress } from "@/lib/address";
 import { formatPeso } from "@/lib/money";
 import { OCR_FILTERS, PAGE_SIZE } from "@/lib/order-filters";
 import { listPaidOrders, productOptions, type AuditRow } from "@/lib/order-list";
-import { REGIONS } from "@/lib/regions";
-import { AUDIT_COLUMNS, TRACKING, auditQuery, hasAuditFilters, parseAuditFilters, regionLabel, trackingLabel, type ShopAuditFilters } from "@/lib/shop-audit";
+import { AUDIT_COLUMNS, REGION_OPTIONS, TRACKING, auditQuery, hasAuditFilters, parseAuditFilters, regionLabel, trackingLabel, type ShopAuditFilters } from "@/lib/shop-audit";
 
 export const metadata: Metadata = { title: "Shop audit" };
 
@@ -40,7 +39,7 @@ function Filters({ f, products }: { f: ShopAuditFilters; products: { id: string;
           <input id="a-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="Order ID, name, email, reference" autoComplete="off" className={fieldClass} />
         </div>
         {select("a-tracking", "tracking", "Tracking status", f.tracking, TRACKING.map((t) => ({ value: t.key, label: t.label })))}
-        {select("a-region", "region", "Region", f.region, REGIONS.map((r) => ({ value: r.code, label: r.name })))}
+        {select("a-region", "region", "Region", f.region, REGION_OPTIONS)}
         {select("a-product", "product", "Product", f.product, products.map((p) => ({ value: p.id, label: p.name })))}
         {select("a-ocr", "ocr", "Receipt reading", f.ocr, OCR_FILTERS.map((o) => ({ value: o.key, label: o.label })))}
       </div>
@@ -121,11 +120,11 @@ function Table({ rows }: { rows: AuditRow[] }) {
 
 function Pager({ f, total }: { f: ShopAuditFilters; total: number }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  if (pages === 1) return null;
+  if (pages === 1 && f.page === 1) return null;
   const link = (p: number) => `/admin/shop-audit${auditQuery(f, { page: p })}`;
   return (
     <nav aria-label="Pages" className="mt-4 flex items-center gap-4 text-sm">
-      {f.page > 1 ? <Link href={link(f.page - 1)} className="underline underline-offset-4">Previous</Link> : <span className="text-zinc-400">Previous</span>}
+      {f.page > 1 ? <Link href={link(Math.min(f.page - 1, pages))} className="underline underline-offset-4">Previous</Link> : <span className="text-zinc-400">Previous</span>}
       <span className="text-zinc-500 dark:text-zinc-400">
         Page {f.page} of {pages}
       </span>
@@ -142,13 +141,13 @@ async function ShopAudit({ searchParams }: { searchParams: PageProps<"/admin/sho
     <>
       <h1 className="text-3xl font-extrabold tracking-tight">Shop audit</h1>
       <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-        Every paid order, in Order ID order. Read-only: to change an order, open it from the Orders page. Canceled and refunded orders are not listed.
+        Every paid order, oldest first. Read-only: to change an order, open it from the Orders page. Canceled and refunded orders are not listed.
       </p>
       <Filters f={f} products={products} />
       <h2 className="mt-8 text-xl font-extrabold tracking-tight">
         {hasAuditFilters(f) ? "Matching paid orders" : "Paid orders"} ({total})
       </h2>
-      <div className="mt-3">{rows.length > 0 ? <Table rows={rows} /> : <p className="rounded-2xl border-2 border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">No paid orders match.</p>}</div>
+      <div className="mt-3">{rows.length > 0 ? <Table rows={rows} /> : <p className="rounded-2xl border-2 border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">{total > 0 ? "This page is past the last one." : "No paid orders match."}</p>}</div>
       <Pager f={f} total={total} />
     </>
   );

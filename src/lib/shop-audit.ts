@@ -1,5 +1,6 @@
 import type { OrderStatus } from "@/db/schema";
 import { OCR_FILTERS, type OcrFilterKey } from "./order-filters";
+import { psgc } from "./psgc";
 import { REGIONS } from "./regions";
 
 // The Shop audit tab (Dec 11 re-calibration with finance): paid orders only, read-only, ten columns in the
@@ -71,4 +72,9 @@ export const hasAuditFilters = (f: ShopAuditFilters): boolean => Boolean(f.track
 
 // The Region column: the region picked in the delivery address; older orders fall back to the region in their
 // Order ID (picked for the university before the address form).
-export const regionLabel = (addressRegion: string | null, regionCode: string): string => addressRegion ?? REGIONS.find((r) => r.code === regionCode)?.name ?? regionCode;
+// Region names as PSA writes them (the names saved with each order), so the filter and the column match.
+// Older orders, saved before the address list, fall back to the same PSA name for their region code.
+export const REGION_OPTIONS = REGIONS.map((r) => ({ value: r.code, label: psgc.regions().find((p) => p.code.startsWith(r.code))?.name ?? r.name }));
+
+export const regionLabel = (addressRegion: string | null, regionCode: string): string =>
+  addressRegion ?? REGION_OPTIONS.find((r) => r.value === regionCode)?.label ?? regionCode;

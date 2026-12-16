@@ -230,14 +230,20 @@ const auditColumns = {
   status: schema.orders.status,
 };
 
-// Oldest Order ID first, the order a finance ledger reads in. limit null = every row, for the CSV.
+// Oldest order first, the order a finance ledger reads in (Order IDs start with the region, so they are
+// not in time order). limit null = every row, for the CSV.
 export async function listPaidOrders(f: ShopAuditFilters, limit: number | null = PAGE_SIZE): Promise<{ rows: AuditRow[]; total: number }> {
-  const q = getDb()
+  const db = getDb();
+  const where = auditConditions(f);
+  const q = db
     .select({ ...auditColumns, matches: sql<number>`count(*) over ()::int` })
     .from(schema.orders)
     .leftJoin(schema.paymentProofs, eq(schema.paymentProofs.orderUuid, schema.orders.id))
-    .where(auditConditions(f))
-    .orderBy(asc(schema.orders.orderId));
+    .where(where)
+    .orderBy(asc(schema.orders.createdAt), asc(schema.orders.orderId));
   const rows = limit === null ? await q.limit(EXPORT_LIMIT) : await q.limit(limit).offset((f.page - 1) * limit);
-  return { rows: rows as AuditRow[], total: rows[0]?.matches ?? 0 };
+  if (rows.length > 0 || limit === null || f.page === 1) return { rows: rows as AuditRow[], total: rows[0]?.matches ?? 0 };
+  // A page past the end (an old link): count what exists so the pager can lead back.
+  const [{ n }] = await db.select({ n: count() }).from(schema.orders).leftJoin(schema.paymentProofs, eq(schema.paymentProofs.orderUuid, schema.orders.id)).where(where);
+  return { rows: [], total: n };
 }
