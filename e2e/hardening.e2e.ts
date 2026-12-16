@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { createHash } from "node:crypto";
 import { checkoutKey, checkoutLimit } from "../src/lib/rate-limit";
-import { PHONE } from "./helpers";
+import { PHONE, fillCheckout } from "./helpers";
 
 // Sprint 2E: the order limit at checkout, real 404s for payment links that are not orders, and the
 // buyer's dated timeline.
@@ -68,16 +68,7 @@ test("one visitor cannot create orders without limit", async ({ page }) => {
   await page.getByRole("button", { name: "Add to cart" }).click();
   await page.getByText("Added to your cart.").waitFor();
   await page.goto("/checkout");
-  await page.getByLabel("Full name").fill("E2E Limit");
-  await page.getByLabel("University", { exact: true }).fill("Test University");
-  await page.getByLabel("University address").fill("1 Test Street, Quezon City");
-  await page.getByLabel("Region of your university").selectOption("13");
-  await page.getByLabel("Home address (Google Maps link)").fill("https://maps.app.goo.gl/e2etest");
-  await page.getByLabel("Landmark near your home").fill("Beside the test store");
-  await page.getByLabel("Contact number").fill(PHONE);
-  await page.getByLabel("Email address", { exact: true }).fill(BUYER);
-  await page.getByLabel("Confirm email address").fill(BUYER);
-  await page.getByRole("checkbox").check();
+  await fillCheckout(page, { name: "E2E Limit", email: BUYER });
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await expect(page.getByText("There have been many orders from this connection in a short time")).toBeVisible();
   expect((await sql`select 1 from orders where email = ${BUYER} and id not in (${OPEN_ORDER}, ${TRACKED_ORDER})`).length).toBe(0); // no order was made

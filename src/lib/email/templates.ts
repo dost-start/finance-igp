@@ -21,7 +21,7 @@ export type Email1Data = {
   items: { name: string; size: string; quantity: number }[];
   totalCentavos: number;
   universityAddress: string;
-  homeAddressLink: string;
+  homeAddress: string; // the written address, or the Maps link on older orders (src/lib/address.ts)
   homeLandmark: string;
 };
 
@@ -38,7 +38,7 @@ export function renderEmail1(d: Email1Data, ticketUrl: string | null): EmailCont
     lines,
     `Total Amount Due: ${formatPeso(d.totalCentavos)}`,
     `University/College Address: ${d.universityAddress}`,
-    `Home Address (map link): ${d.homeAddressLink}`,
+    `Home Address: ${d.homeAddress}`,
     `Landmark: ${d.homeLandmark}`,
     "",
     "Our finance team reviews payment submissions within 24-48 hours. You will receive a confirmation email with your Order ID and tracking link after finance verifies your payment.",
@@ -162,7 +162,7 @@ export type StatusEmailData = {
   orderId: string;
   totalCentavos: number;
   universityAddress: string;
-  homeAddressLink: string;
+  homeAddress: string;
   homeLandmark: string;
   note?: string | null;
   at: Date; // when the status was set
@@ -241,7 +241,7 @@ export function renderStatusEmail(
             `Order ID: ${d.orderId}`,
             `Tracking Page: ${trackUrl} (use your Order ID and the last 4 digits of your contact number)`,
             `Delivery Address: ${d.universityAddress}`,
-            `Home Address (map link): ${d.homeAddressLink}`,
+            `Home Address: ${d.homeAddress}`,
             `Landmark: ${d.homeLandmark}`,
             noteLine(d.note),
             "",

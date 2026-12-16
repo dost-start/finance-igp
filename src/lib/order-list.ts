@@ -1,7 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { PAGE_SIZE, likePattern, statusesForPay, type OrderFilters } from "./order-filters";
+import { PAID_STATUSES, TRACKING, type ShopAuditFilters } from "./shop-audit";
 
 // The same normalising as src/lib/duplicates.ts and normalizeReference: letters and digits only,
 // look-alike characters equal. One reference number used on two orders is flagged on both.
@@ -96,6 +97,13 @@ export type ExportRow = OrderRow & {
   universityAddress: string;
   homeAddressLink: string;
   homeLandmark: string;
+  addressStreet: string | null;
+  addressBarangay: string | null;
+  addressCity: string | null;
+  addressProvince: string | null;
+  addressRegion: string | null;
+  addressPostal: string | null;
+  regionCode: string;
   items: string | null;
   createdAt: Date;
   verifiedBy: string | null;
@@ -111,6 +119,13 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       universityAddress: schema.orders.universityAddress,
       homeAddressLink: schema.orders.homeAddressLink,
       homeLandmark: schema.orders.homeLandmark,
+      addressStreet: schema.orders.addressStreet,
+      addressBarangay: schema.orders.addressBarangay,
+      addressCity: schema.orders.addressCity,
+      addressProvince: schema.orders.addressProvince,
+      addressRegion: schema.orders.addressRegion,
+      addressPostal: schema.orders.addressPostal,
+      regionCode: schema.orders.regionCode,
       createdAt: schema.orders.createdAt,
       verifiedBy: sql<string | null>`(select a.email from admin_accounts a where a.id = ${schema.paymentProofs.verifiedBy})`,
       items: sql<string | null>`(
@@ -153,4 +168,76 @@ export async function nextWaitingId(): Promise<string | null> {
     .orderBy(attentionOrder, waitingSince, desc(schema.orders.createdAt))
     .limit(1);
   return row?.id ?? null;
+}
+
+// ---- Shop audit tab (src/lib/shop-audit.ts): paid orders only, read-only, the ten agreed columns. ----
+export type AuditRow = {
+  id: string;
+  orderId: string;
+  buyer: string;
+  email: string;
+  regionCode: string;
+  addressRegion: string | null;
+  university: string;
+  addressStreet: string | null;
+  addressBarangay: string | null;
+  addressCity: string | null;
+  addressProvince: string | null;
+  addressPostal: string | null;
+  homeAddressLink: string;
+  items: string | null;
+  total: number;
+  reference: string | null;
+  status: (typeof schema.orders.$inferSelect)["status"];
+};
+
+function auditConditions(f: ShopAuditFilters): SQL | undefined {
+  // The paid statuses are always part of the query, so nothing in the address can widen the view.
+  const parts: (SQL | undefined)[] = [inArray(schema.orders.status, [...PAID_STATUSES])];
+  if (f.tracking) parts.push(inArray(schema.orders.status, [...(TRACKING.find((t) => t.key === f.tracking)?.statuses ?? [])]));
+  if (f.region) parts.push(eq(schema.orders.regionCode, f.region));
+  if (f.product) parts.push(sql`exists (select 1 from order_items oi where oi.order_uuid = ${schema.orders.id} and oi.product_id = ${f.product})`);
+  if (f.ocr === "attention") parts.push(inArray(schema.paymentProofs.ocrResult, ["mismatch", "unreadable"]));
+  else if (f.ocr) parts.push(eq(schema.paymentProofs.ocrResult, f.ocr));
+  if (f.duplicate) parts.push(isDuplicate);
+  if (f.q) {
+    const p = likePattern(f.q);
+    parts.push(or(ilike(schema.orders.orderId, p), ilike(schema.orders.buyerName, p), ilike(schema.orders.email, p), ilike(schema.paymentProofs.referenceNumber, p)));
+  }
+  return and(...parts);
+}
+
+const auditColumns = {
+  id: schema.orders.id,
+  orderId: schema.orders.orderId,
+  buyer: schema.orders.buyerName,
+  email: schema.orders.email,
+  regionCode: schema.orders.regionCode,
+  addressRegion: schema.orders.addressRegion,
+  university: schema.orders.university,
+  addressStreet: schema.orders.addressStreet,
+  addressBarangay: schema.orders.addressBarangay,
+  addressCity: schema.orders.addressCity,
+  addressProvince: schema.orders.addressProvince,
+  addressPostal: schema.orders.addressPostal,
+  homeAddressLink: schema.orders.homeAddressLink,
+  items: sql<string | null>`(
+    select string_agg(p.name || ' (' || oi.size || ') x' || oi.quantity, '; ' order by p.name)
+    from order_items oi join products p on p.id = oi.product_id where oi.order_uuid = ${schema.orders.id}
+  )`,
+  total: schema.orders.totalCentavos,
+  reference: schema.paymentProofs.referenceNumber,
+  status: schema.orders.status,
+};
+
+// Oldest Order ID first, the order a finance ledger reads in. limit null = every row, for the CSV.
+export async function listPaidOrders(f: ShopAuditFilters, limit: number | null = PAGE_SIZE): Promise<{ rows: AuditRow[]; total: number }> {
+  const q = getDb()
+    .select({ ...auditColumns, matches: sql<number>`count(*) over ()::int` })
+    .from(schema.orders)
+    .leftJoin(schema.paymentProofs, eq(schema.paymentProofs.orderUuid, schema.orders.id))
+    .where(auditConditions(f))
+    .orderBy(asc(schema.orders.orderId));
+  const rows = limit === null ? await q.limit(EXPORT_LIMIT) : await q.limit(limit).offset((f.page - 1) * limit);
+  return { rows: rows as AuditRow[], total: rows[0]?.matches ?? 0 };
 }

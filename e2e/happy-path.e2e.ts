@@ -1,3 +1,4 @@
+import { fillCheckout } from "./helpers";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { encode } from "next-auth/jwt";
@@ -33,16 +34,7 @@ test("buyer orders and pays, finance confirms, buyer tracks the order", async ({
   // 2. Cart to checkout.
   await page.goto("/cart");
   await page.getByRole("link", { name: "Checkout" }).click();
-  await page.getByLabel("Full name").fill("E2E Happy Path");
-  await page.getByLabel("University", { exact: true }).fill("Test University");
-  await page.getByLabel("University address").fill("1 Test Street, Quezon City");
-  await page.getByLabel("Region of your university").selectOption("13");
-  await page.getByLabel("Home address (Google Maps link)").fill("https://maps.app.goo.gl/e2etest");
-  await page.getByLabel("Landmark near your home").fill("Beside the test store");
-  await page.getByLabel("Contact number").fill(PHONE);
-  await page.getByLabel("Email address", { exact: true }).fill(EMAIL);
-  await page.getByLabel("Confirm email address").fill(EMAIL);
-  await page.getByRole("checkbox").check();
+  await fillCheckout(page, { name: "E2E Happy Path", email: EMAIL });
   await page.getByRole("button", { name: "Continue to payment" }).click();
 
   // 3. Pay page: the Order ID stays hidden, the receipt goes up.

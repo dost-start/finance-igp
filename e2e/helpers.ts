@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import { E2E_AUTH_SECRET, E2E_PORT } from "../playwright.config";
 
@@ -61,16 +61,7 @@ export async function placeOrder(page: Page, o: { name: string; email: string; r
   await page.getByText("Added to your cart.").waitFor();
   await page.goto("/cart");
   await page.getByRole("link", { name: "Checkout" }).click();
-  await page.getByLabel("Full name").fill(o.name);
-  await page.getByLabel("University", { exact: true }).fill("Test University");
-  await page.getByLabel("University address").fill("1 Test Street, Quezon City");
-  await page.getByLabel("Region of your university").selectOption("13");
-  await page.getByLabel("Home address (Google Maps link)").fill("https://maps.app.goo.gl/e2etest");
-  await page.getByLabel("Landmark near your home").fill("Beside the test store");
-  await page.getByLabel("Contact number").fill(PHONE);
-  await page.getByLabel("Email address", { exact: true }).fill(o.email);
-  await page.getByLabel("Confirm email address").fill(o.email);
-  await page.getByRole("checkbox").check();
+  await fillCheckout(page, { name: o.name, email: o.email });
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.waitForURL(/\/pay\/[0-9a-f-]{36}$/);
   const orderUuid = page.url().split("/").pop() as string;
@@ -81,4 +72,27 @@ export async function placeOrder(page: Page, o: { name: string; email: string; r
   await page.getByRole("button", { name: /Submit payment details|Checking receipt|Uploading/ }).click();
   await page.getByText("Payment details received").waitFor({ timeout: 45_000 });
   return orderUuid;
+}
+
+// The checkout form, card by card: about you, the delivery address (NCR, then the first city and barangay on
+// the PSGC list), then email. Phone is a PH mobile; stored as 639XXXXXXXXX.
+export async function fillCheckout(page: Page, o: { name: string; email: string; phone?: string }): Promise<void> {
+  await page.getByLabel("Full name").fill(o.name);
+  await page.getByLabel("Name of University/College").fill("Test University");
+  await page.getByLabel("University/College Address").fill("1 Test Street, Quezon City");
+  await page.getByRole("button", { name: "Continue" }).first().click();
+  await page.getByLabel("Region").selectOption("1300000000");
+  const city = page.getByLabel("City / Municipality");
+  await expect(city.locator("option").nth(1)).toBeAttached();
+  await city.selectOption({ index: 1 });
+  const barangay = page.getByLabel("Barangay", { exact: true });
+  await expect(barangay.locator("option").nth(1)).toBeAttached();
+  await barangay.selectOption({ index: 1 });
+  await page.getByLabel("House or unit number, building, street").fill("Unit 1, 1 Test Street");
+  await page.getByLabel("Landmark near your home").fill("Beside the test store");
+  await page.getByLabel("Mobile number").fill(o.phone ?? PHONE);
+  await page.getByRole("button", { name: "Continue" }).filter({ visible: true }).click();
+  await page.getByLabel("Email address", { exact: true }).fill(o.email);
+  await page.getByLabel("Confirm email address").fill(o.email);
+  await page.getByRole("checkbox").check();
 }

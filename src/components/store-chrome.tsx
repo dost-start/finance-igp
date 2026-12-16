@@ -27,7 +27,7 @@ export function StoreChrome({ children }: { children: ReactNode }) {
       <header className="si-site-header sticky top-0 z-40">
         <div className="si-header-bar mx-auto flex w-full max-w-6xl items-center justify-between gap-1.5 px-4 py-3 min-[400px]:gap-3">
           <Link
-            href="/"
+            href="/shop"
             aria-label="START: COLLECTIONS home"
             className="flex shrink-0 items-center whitespace-nowrap text-sm font-extrabold tracking-tight sm:text-lg"
           >

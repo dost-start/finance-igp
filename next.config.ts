@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The site opens straight on the shop (Dec 11 re-calibration with finance). Temporary (307), so browsers do
+  // not remember it if the landing page comes back. The landing page itself stays at /launch.
+  async redirects() {
+    return [{ source: "/", destination: "/shop", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

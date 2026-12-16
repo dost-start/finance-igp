@@ -3,12 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { createOrder, type CheckoutState } from "@/app/(store)/checkout/actions";
 import { useCart } from "@/lib/cart-store";
 import { formatPeso } from "@/lib/money";
-import { REGIONS } from "@/lib/regions";
+import { AddressFields } from "@/components/address-fields";
+import { FIELD_NAMES, fieldError, type FieldName } from "@/lib/checkout";
 import { suggestSchoolNames } from "@/lib/school-abbreviations";
 
 const inputClass =
@@ -62,25 +63,45 @@ function Section({ n, title, note, shown, leaving, footer, children }: { n: numb
 
 const STEP_TITLES = ["About you", "Delivery", "Email"] as const;
 
-// What each of the first two cards needs before the next one opens; the server still checks everything.
-const REQUIRED: Record<number, [string, string][]> = {
-  1: [
-    ["name", "Enter your full name"],
-    ["university", "Enter the full name of your university or college"],
-    ["universityAddress", "Enter your university or college address"],
-    ["regionCode", "Choose the region of your university"],
-  ],
-  2: [
-    ["homeAddressLink", "Paste your Google Maps link"],
-    ["homeLandmark", "Enter a landmark near your home"],
-    ["contactNumber", "Enter your contact number"],
-  ],
+// The fields of each card. A card's Continue stays put until every one of them passes the same rules the
+// server uses (src/lib/checkout.ts); the server still checks everything again.
+const STEP_FIELDS: Record<number, FieldName[]> = {
+  1: ["name", "university", "universityAddress"],
+  2: ["addrRegion", "addrProvince", "addrCity", "addrBarangay", "addrStreet", "addrPostal", "homeLandmark", "contactNumber"],
+  3: ["email", "emailConfirm", "consent"],
 };
-const STEP_OF: Record<string, number> = {
-  name: 1, university: 1, universityAddress: 1, regionCode: 1,
-  homeAddressLink: 2, homeLandmark: 2, contactNumber: 2,
-  email: 3, emailConfirm: 3, consent: 3,
-};
+const STEP_OF: Record<string, number> = Object.fromEntries(Object.entries(STEP_FIELDS).flatMap(([n, fs]) => fs.map((f) => [f, Number(n)])));
+
+const isField = (n: string): n is FieldName => (FIELD_NAMES as readonly string[]).includes(n);
+
+// Checks one card's fields in the form as it stands. The Province dropdown is only required when it is shown
+// (NCR has none).
+function checkStep(form: HTMLFormElement, step: number): Record<string, string> {
+  const fd = new FormData(form);
+  const all = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
+  const out: Record<string, string> = {};
+  for (const f of STEP_FIELDS[step] ?? []) {
+    const value = all[f] ?? "";
+    if (f === "addrProvince") {
+      if (form.querySelector("select#addrProvince") && !value) out[f] = "Choose your province";
+      continue;
+    }
+    const e = fieldError(f, value, all);
+    if (e) out[f] = e;
+  }
+  return out;
+}
+
+// The address on one line, as the courier will read it, from what is picked in the form right now.
+function courierLine(form: HTMLFormElement): string {
+  const text = (id: string) => {
+    const el = form.querySelector<HTMLSelectElement>(`select#${id}`);
+    return el && el.value ? (el.selectedOptions[0]?.textContent ?? "") : "";
+  };
+  const value = (id: string) => (form.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "").trim();
+  const province = text("addrProvince");
+  return [value("addrStreet"), text("addrBarangay"), text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion"), value("addrPostal")].filter(Boolean).join(", ");
+}
 
 const backBtn =
   "inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-300 px-5 py-3 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
@@ -254,6 +275,7 @@ export function CheckoutForm() {
   const [step, setStep] = useState(1);
   const [leaving, setLeaving] = useState(false);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
+  const [courier, setCourier] = useState("");
   // Fields the buyer has edited since the server last complained: their old message goes away at once.
   const [edited, setEdited] = useState<Record<string, true>>({});
   const [seenState, setSeenState] = useState(state);
@@ -313,6 +335,23 @@ export function CheckoutForm() {
     "aria-describedby": err(k) ? `${k}-error` : undefined,
   });
 
+  // Before anything is sent, every card is checked again (the last one, email and consent, for the first time),
+  // so a mistyped email never leaves the page. Stopping here in onSubmit, not in the action, keeps what was
+  // typed: React clears a form once its action has run.
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    for (const n of [1, 2, 3]) {
+      const problems = checkStep(formRef.current!, n);
+      if (Object.keys(problems).length) {
+        e.preventDefault();
+        if (n !== step) goTo(n);
+        setStepErrors(problems);
+        setEdited({});
+        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus());
+        return;
+      }
+    }
+  };
+
   // One checkout page load keeps one key, so a double tap can never create two orders.
   const submit = (fd: FormData) => {
     fd.set("idempotencyKey", (keyRef.current ??= crypto.randomUUID()));
@@ -334,16 +373,37 @@ export function CheckoutForm() {
     setTimeout(swap, 170);
   };
 
-  // Opens the next card once this one is filled in; otherwise says what is missing and stays put.
+  // Opens the next card once every field on this one passes; otherwise says what is wrong and stays put.
   const next = () => {
-    const fd = new FormData(formRef.current!);
-    const missing = (REQUIRED[step] ?? []).filter(([k]) => !String(fd.get(k) ?? "").trim());
-    if (missing.length) {
-      setStepErrors(Object.fromEntries(missing));
-      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`#${missing[0][0]}`)?.focus());
+    const problems = checkStep(formRef.current!, step);
+    if (Object.keys(problems).length) {
+      setStepErrors(problems);
+      setEdited({});
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus());
       return;
     }
+    if (step === 2) setCourier(courierLine(formRef.current!));
     goTo(step + 1);
+  };
+
+  // Each field is checked as the buyer leaves it (only once something was typed, so tabbing past an empty
+  // field does not shout).
+  const onBlur = (e: FocusEvent<HTMLFormElement>) => {
+    const el = e.target as unknown as HTMLInputElement;
+    if (!isField(el.name) || el.type === "checkbox" || el.tagName === "SELECT" || !el.value.trim()) return;
+    const all = Object.fromEntries([...new FormData(formRef.current!).entries()].map(([k, v]) => [k, String(v)]));
+    const problem = fieldError(el.name, el.value, all);
+    setStepErrors((p) => {
+      const rest = { ...p };
+      if (problem) rest[el.name] = problem;
+      else delete rest[el.name];
+      return rest;
+    });
+    if (problem) setEdited((p) => {
+      const rest = { ...p };
+      delete rest[el.name];
+      return rest;
+    });
   };
 
   // Enter in a field moves on instead of placing the order before the last card.
@@ -378,7 +438,7 @@ export function CheckoutForm() {
   );
 
   return (
-    <form ref={formRef} action={submit} onKeyDown={onKeyDown} onInput={onInput} className="mt-8 grid scroll-mt-4 items-start gap-6 lg:grid-cols-[1fr_24rem] lg:gap-8" noValidate>
+    <form ref={formRef} action={submit} onSubmit={onSubmit} onKeyDown={onKeyDown} onInput={onInput} onBlur={onBlur} className="mt-8 grid scroll-mt-4 items-start gap-6 lg:grid-cols-[1fr_24rem] lg:gap-8" noValidate>
       <div key={failed ? JSON.stringify([failed.values, failed.errors, failed.message]) : "initial"} className="space-y-5">
         {failed?.message && (
           <p role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
@@ -414,23 +474,6 @@ export function CheckoutForm() {
           <Field id="universityAddress" label="University/College Address" error={err("universityAddress")}>
             <input id="universityAddress" name="universityAddress" placeholder="Street, city, province" defaultValue={val("universityAddress")} className={inputClass} {...aria("universityAddress")} />
           </Field>
-          <Field id="regionCode" label="Region of your university" hint="This sets the first part of your Order ID." error={err("regionCode")}>
-            <div className="relative">
-              <select id="regionCode" name="regionCode" defaultValue={val("regionCode")} className={`${inputClass} appearance-none pr-11`} {...aria("regionCode")}>
-                <option value="" disabled>
-                  Choose a region
-                </option>
-                {REGIONS.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-              <svg viewBox="0 0 20 20" className="pointer-events-none absolute right-4 top-1/2 mt-0.5 size-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m5 7.5 5 5 5-5" />
-              </svg>
-            </div>
-          </Field>
         </Section>
 
         <Section
@@ -450,32 +493,31 @@ export function CheckoutForm() {
             </>
           }
         >
-          <Field
-            id="homeAddressLink"
-            label={
-              <>
-                Home address (
-                <a
-                  href="https://support.google.com/maps/answer/144361"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-800 underline underline-offset-2 hover:text-sky-900 dark:text-sky-300"
-                >
-                  Google Maps link
-                </a>
-                )
-              </>
-            }
-            error={err("homeAddressLink")}
-          >
-            <input id="homeAddressLink" name="homeAddressLink" inputMode="url" autoComplete="off" placeholder="https://maps.app.goo.gl/…" defaultValue={val("homeAddressLink")} className={inputClass} {...aria("homeAddressLink")} />
+          <AddressFields
+            initial={{ addrRegion: val("addrRegion"), addrProvince: val("addrProvince"), addrCity: val("addrCity"), addrBarangay: val("addrBarangay") }}
+            inputClass={inputClass}
+            Field={Field}
+            err={err}
+            onPicked={(name) => setStepErrors((p) => {
+              if (!(name in p)) return p;
+              const rest = { ...p };
+              delete rest[name];
+              return rest;
+            })}
+          />
+          <Field id="addrStreet" label="House or unit number, building, street" error={err("addrStreet")}>
+            <input id="addrStreet" name="addrStreet" autoComplete="address-line1" maxLength={150} placeholder="Unit 4B, 123 Rizal Street" defaultValue={val("addrStreet")} className={inputClass} {...aria("addrStreet")} />
           </Field>
-          <Field id="homeLandmark" label="Landmark near your home" error={err("homeLandmark")}>
-            <input id="homeLandmark" name="homeLandmark" placeholder="Beside the barangay hall" defaultValue={val("homeLandmark")} className={inputClass} {...aria("homeLandmark")} />
+          <Field id="addrPostal" label={<>Postal code <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span></>} error={err("addrPostal")}>
+            <input id="addrPostal" name="addrPostal" inputMode="numeric" autoComplete="postal-code" maxLength={4} placeholder="1100" defaultValue={val("addrPostal")} className={`${inputClass} sm:w-40`} {...aria("addrPostal")} />
           </Field>
-          <Field id="contactNumber" label="Contact number" hint="We use the last 4 digits so you can track your order." error={err("contactNumber")}>
-            <input id="contactNumber" name="contactNumber" type="tel" autoComplete="tel" placeholder="09XX XXX XXXX" defaultValue={val("contactNumber")} className={inputClass} {...aria("contactNumber")} />
+          <Field id="homeLandmark" label="Landmark near your home" hint="Words only, no links." error={err("homeLandmark")}>
+            <input id="homeLandmark" name="homeLandmark" maxLength={100} placeholder="Beside the barangay hall" defaultValue={val("homeLandmark")} className={inputClass} {...aria("homeLandmark")} />
           </Field>
+          <Field id="contactNumber" label="Mobile number" hint="A Philippine mobile number, like 0917 123 4567. The rider may call or text it, and its last 4 digits let you track your order." error={err("contactNumber")}>
+            <input id="contactNumber" name="contactNumber" type="tel" inputMode="tel" autoComplete="tel" maxLength={17} placeholder="0917 123 4567" defaultValue={val("contactNumber")} className={inputClass} {...aria("contactNumber")} />
+          </Field>
+          <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">Your address is used only to deliver this order through J&amp;T or LBC.</p>
         </Section>
 
         <Section
@@ -495,6 +537,15 @@ export function CheckoutForm() {
             </>
           }
         >
+          {courier && (
+            <div className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">This is what the courier will see</p>
+              <p className="mt-1 text-sm font-medium">{courier}</p>
+              <button type="button" onClick={() => goTo(2)} className="mt-2 text-xs font-semibold text-sky-800 underline underline-offset-2 dark:text-sky-300">
+                Change the address
+              </button>
+            </div>
+          )}
           <EmailFields initialEmail={val("email")} initialConfirm={val("emailConfirm")} emailError={err("email")} confirmError={err("emailConfirm")} />
           <div className="rounded-2xl bg-zinc-100 p-4 dark:bg-white/5">
             <label className="flex items-start gap-3 text-sm leading-6 text-zinc-700 dark:text-zinc-200">

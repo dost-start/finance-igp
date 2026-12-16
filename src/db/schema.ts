@@ -70,6 +70,18 @@ export const orders = pgTable(
     universityAddress: text("university_address").notNull(),
     homeAddressLink: text("home_address_link").notNull(),
     homeLandmark: text("home_landmark").notNull(),
+    // The written delivery address (Dec 2026), from the PSGC dropdowns: codes for checking, names so the audit
+    // tab and the CSV need no lookup. Empty on older orders, which have only home_address_link.
+    addressRegionCode: text("address_region_code"),
+    addressRegion: text("address_region"),
+    addressProvinceCode: text("address_province_code"),
+    addressProvince: text("address_province"),
+    addressCityCode: text("address_city_code"),
+    addressCity: text("address_city"),
+    addressBarangayCode: text("address_barangay_code"),
+    addressBarangay: text("address_barangay"),
+    addressStreet: text("address_street"),
+    addressPostal: text("address_postal"),
     contactNumber: text("contact_number").notNull(),
     contactLast4: text("contact_last4").notNull(),
     email: text("email").notNull(),

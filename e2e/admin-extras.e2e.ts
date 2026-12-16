@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { signInAdmin } from "./helpers";
+import { signInAdmin, fillCheckout } from "./helpers";
 
 // Sprint 2D: audit log for every finance member, the tech-only product editor, and the store lock.
 // It uses throwaway finance and tech accounts and a throwaway product, so nothing real is edited, and
@@ -64,16 +64,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   await buyerPage.getByRole("button", { name: "Add to cart" }).click();
   await buyerPage.getByText("Added to your cart.").waitFor();
   await buyerPage.goto("/checkout");
-  await buyerPage.getByLabel("Full name").fill("E2E Closed");
-  await buyerPage.getByLabel("University", { exact: true }).fill("Test University");
-  await buyerPage.getByLabel("University address").fill("1 Test Street, Quezon City");
-  await buyerPage.getByLabel("Region of your university").selectOption("13");
-  await buyerPage.getByLabel("Home address (Google Maps link)").fill("https://maps.app.goo.gl/e2etest");
-  await buyerPage.getByLabel("Landmark near your home").fill("Beside the test store");
-  await buyerPage.getByLabel("Contact number").fill("09171234567");
-  await buyerPage.getByLabel("Email address", { exact: true }).fill(BUYER);
-  await buyerPage.getByLabel("Confirm email address").fill(BUYER);
-  await buyerPage.getByRole("checkbox").check();
+  await fillCheckout(buyerPage, { name: "E2E Closed", email: BUYER, phone: "09171234567" });
 
   // 3. Finance closes the store (Store settings, from the pill in the header).
   await page.goto("/admin/settings");

@@ -13,6 +13,7 @@ const icon = (d: string) => (
 );
 const ICONS = {
   orders: icon("M4 5.5h12M4 10h12M4 14.5h7"),
+  ledger: icon("M4 4h12v12H4V4ZM4 8h12M8 8v8"),
   products: icon("M3.5 7.5 10 4l6.5 3.5v5L10 16l-6.5-3.5v-5ZM3.5 7.5 10 11l6.5-3.5M10 11v5"),
   help: icon("M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM7.9 7.8a2.2 2.2 0 1 1 3.2 2c-.7.4-1.1.8-1.1 1.6M10 13.8v.01"),
   settings: icon("M4 6h8m3 0h1M4 14h1m3 0h8M12 4v4M7 12v4"),
@@ -50,6 +51,11 @@ export function AdminNav({ showProducts, version, storeLocked }: { showProducts:
         <li>
           <NavLink href="/admin" active={ordersActive} label="Orders">
             {ICONS.orders}
+          </NavLink>
+        </li>
+        <li>
+          <NavLink href="/admin/shop-audit" active={on("/admin/shop-audit")} label="Shop audit">
+            {ICONS.ledger}
           </NavLink>
         </li>
         {showProducts && (

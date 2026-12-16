@@ -1,15 +1,18 @@
-// Contact numbers are stored as typed, plus the last 4 digits for order tracking (FR05.01).
-// Philippine mobiles normalize to 09XXXXXXXXX; other international numbers keep a leading +.
-export function normalizePhone(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!/^[+\d\s().-]+$/.test(trimmed)) return null;
-  const digits = trimmed.replace(/\D/g, "");
+// Philippine mobile numbers only (Dec 11 re-calibration with finance): couriers text and call the recipient.
+// Accepts 09XXXXXXXXX, 9XXXXXXXXX, 639XXXXXXXXX or +639XXXXXXXXX, with spaces, dashes or brackets, and stores the
+// 12 digits 639XXXXXXXXX. Numbers starting 8 (mostly VoIP) and foreign numbers are refused.
+const PH_MOBILE = /^(?:\+?63|0)?(9\d{9})$/;
 
-  if (digits.length === 11 && digits.startsWith("09")) return digits;
-  if (digits.length === 12 && digits.startsWith("639")) return `0${digits.slice(2)}`;
-  if (digits.length === 10 && digits.startsWith("9")) return `0${digits}`;
-  if (trimmed.startsWith("+") && digits.length >= 8 && digits.length <= 15) return `+${digits}`;
-  return null;
+export function normalizePhone(raw: string): string | null {
+  const cleaned = raw.trim().replace(/[\s().-]/g, "");
+  const m = PH_MOBILE.exec(cleaned);
+  return m ? `63${m[1]}` : null;
+}
+
+// +63 917 123 4567, for people. Older orders were stored as 09XXXXXXXXX and still show as they were saved.
+export function formatPhone(stored: string): string {
+  const m = /^63(9\d{2})(\d{3})(\d{4})$/.exec(stored);
+  return m ? `+63 ${m[1]} ${m[2]} ${m[3]}` : stored;
 }
 
 export function lastFour(normalized: string): string {
