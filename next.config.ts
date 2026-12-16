@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The shop is the home page (Dec 11 re-calibration with finance); the landing page stays at /launch. Old /shop
+  // links, shared before the move, land on it too. Temporary (307), so browsers do not remember it.
+  async redirects() {
+    return [{ source: "/shop", destination: "/", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -146,7 +146,7 @@ export function Landing({ lineup }: { lineup: LineupItem[] }) {
                 <p className="text-2xl font-extrabold tracking-tight">The store is open</p>
                 <p className="mt-2 font-medium text-zinc-950/80">Everyone is welcome. No key, no ID, just pick your merch.</p>
                 <Link
-                  href="/shop"
+                  href="/"
                   className="mt-6 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-7 py-3 text-base font-semibold text-white transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950"
                 >
                   Shop now

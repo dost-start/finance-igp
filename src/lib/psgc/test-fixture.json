@@ -1,0 +1,17 @@
+{
+  "source": "test fixture: made-up places, shaped like the PSA file",
+  "regions": [["1300000000", "National Capital Region (NCR)"], ["0700000000", "Region VII (Central Visayas)"]],
+  "provinces": [["0702200000", "Testprov", "07"]],
+  "cities": [
+    ["1380600000", "City of Testmanila", null, "13"],
+    ["0730600000", "Test City", "0702200000", "07"],
+    ["0702201000", "Testtown", "0702200000", "07"],
+    ["0799900000", "Loose City", null, "07"]
+  ],
+  "barangays": {
+    "1380600000": [["1380601001", "Barangay 1"], ["1380601002", "Barangay 2"]],
+    "0730600000": [["0730600001", "Lahug"]],
+    "0702201000": [["0702201001", "Poblacion"]],
+    "0799900000": [["0799900001", "Centro"]]
+  }
+}

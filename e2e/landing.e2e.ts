@@ -5,7 +5,9 @@ import { signInAdmin } from "./helpers";
 // Sprint 3: the landing page (countdown, teaser, launch view) and the launch date setting.
 const START = new Date();
 const sql = postgres(process.env.DATABASE_URL ?? "", { prepare: false, max: 1 });
-let hadSetting = false;
+// Assume the real row exists until setup proves otherwise: if setup fails (a database timeout), cleanup
+// must leave the live setting alone, not delete it.
+let hadSetting = true;
 
 test.beforeAll(async () => {
   hadSetting = (await sql`select 1 from store_settings where key = 'launch_at'`).length > 0;
@@ -21,7 +23,7 @@ test("the landing page counts down, previews the merch, and switches to the laun
   test.setTimeout(150_000);
 
   // 1. A visitor sees the countdown to the planned date and a teaser without prices.
-  await page.goto("/");
+  await page.goto("/launch");
   await expect(page.getByRole("heading", { name: "START: COLLECTIONS", exact: true })).toBeVisible();
   await expect(page.getByText("The store opens in")).toBeVisible();
   await expect(page.getByText("Opens November 13, 2026 at 12:00 AM (Manila time)")).toBeVisible();
@@ -32,8 +34,8 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await expect(page.locator("[data-slot=puzzle]")).toHaveCount(1); // the reserved puzzle slot exists and is empty
   expect(await page.locator("[data-slot=puzzle]").innerText()).toBe("");
 
-  // 2. The shop itself is always open to browse at /shop, with prices.
-  await page.goto("/shop");
+  // 2. The shop itself is the home page, always open to browse, with prices.
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: /The START\s*Collection/ })).toBeVisible();
   await expect(page.locator("main")).toContainText("₱");
 
@@ -44,7 +46,7 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await page.getByRole("button", { name: "Save launch date" }).click();
   await expect(page.getByText("Launch date saved.")).toBeVisible();
   await expect(page.getByRole("heading", { name: /Launch date: January 15, 2027 at 9:30 AM \(Manila time\)/ })).toBeVisible();
-  await page.goto("/");
+  await page.goto("/launch");
   await expect(page.getByText("Opens January 15, 2027 at 9:30 AM (Manila time)")).toBeVisible();
 
   // 4. A date in the past shows the launch view: the store is open, the lineup has prices and links, Shop now goes to the shop.
@@ -52,14 +54,14 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await page.getByLabel("New date and time (Manila)").fill("2026-10-01T09:00");
   await page.getByRole("button", { name: "Save launch date" }).click();
   await expect(page.getByText("The landing page is showing the launch view.")).toBeVisible();
-  await page.goto("/");
+  await page.goto("/launch");
   await expect(page.getByText("The store is open")).toBeVisible();
   await expect(page.getByRole("heading", { name: "The lineup" })).toBeVisible();
   await expect(page.locator("main")).toContainText("₱");
   await expect(page.getByText("Coming soon")).toHaveCount(0);
   await expect(page.getByText("The store opens in")).toHaveCount(0);
   const shopNow = page.getByRole("link", { name: "Shop now" });
-  await expect(shopNow).toHaveAttribute("href", "/shop");
+  await expect(shopNow).toHaveAttribute("href", "/");
   await shopNow.click();
   await expect(page).toHaveURL(/\/shop$/);
 
@@ -76,6 +78,6 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await page.getByLabel("New date and time (Manila)").fill("2026-11-13T00:00");
   await page.getByRole("button", { name: "Save launch date" }).click();
   await expect(page.getByText("Launch date saved.")).toBeVisible();
-  await page.goto("/");
+  await page.goto("/launch");
   await expect(page.getByText("The store opens in")).toBeVisible();
 });

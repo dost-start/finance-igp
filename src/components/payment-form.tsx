@@ -135,7 +135,7 @@ function Received() {
         </ol>
         <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">We also emailed you a copy of your order. You can close this page.</p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link href="/shop" className={nextBtn}>
+          <Link href="/" className={nextBtn}>
             Back to the shop {arrowRight}
           </Link>
           <Link href="/track" className={backBtn}>

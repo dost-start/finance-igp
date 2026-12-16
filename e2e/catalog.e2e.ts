@@ -76,7 +76,7 @@ test("tech adds a product with photos, finance cannot", async ({ page, context }
   await expect(page.getByText("already used")).toBeVisible();
 
   // It is in the shop with its photo.
-  await page.goto("/shop");
+  await page.goto("/");
   const card = page.locator("li", { hasText: NAME });
   await expect(card).toContainText("₱350");
   await expect(card.locator("img")).toHaveCount(1);

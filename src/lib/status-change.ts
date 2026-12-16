@@ -7,6 +7,7 @@ import type { Admin } from "@/lib/admin-accounts";
 import { sendOrderEmail } from "@/lib/email/send";
 import { cleanNote, isStatusEmailStatus, renderStatusEmail, ticketFormUrl } from "@/lib/email/templates";
 import { canCorrect, generalNextStatuses } from "@/lib/status";
+import { formatAddress } from "@/lib/address";
 
 // One status change after payment confirmation (production, shipping, received, cancel, refund).
 // Used for a single order and for each order in a bulk update, so both follow the same rules:
@@ -18,7 +19,7 @@ export type ChangedOrder = {
   email: string;
   totalCentavos: number;
   universityAddress: string;
-  homeAddressLink: string;
+  homeAddress: string;
   homeLandmark: string;
   to: OrderStatus;
   note: string | null;
@@ -61,7 +62,7 @@ export async function changeStatus(admin: Admin, orderUuid: string, to: OrderSta
       email: order.email,
       totalCentavos: order.totalCentavos,
       universityAddress: order.universityAddress,
-      homeAddressLink: order.homeAddressLink,
+      homeAddress: formatAddress(order),
       homeLandmark: order.homeLandmark,
       to,
       note,
@@ -87,7 +88,7 @@ export async function sendStatusEmails(changed: ChangedOrder[]): Promise<void> {
           orderId: next.orderId,
           totalCentavos: next.totalCentavos,
           universityAddress: next.universityAddress,
-          homeAddressLink: next.homeAddressLink,
+          homeAddress: next.homeAddress,
           homeLandmark: next.homeLandmark,
           note: next.note,
           at: next.at,

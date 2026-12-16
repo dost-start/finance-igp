@@ -17,6 +17,8 @@ import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
 import { formatManilaShort } from "@/lib/email/templates";
 import { formatPeso } from "@/lib/money";
+import { formatAddress } from "@/lib/address";
+import { formatPhone } from "@/lib/phone";
 import { correctionTargets, generalNextStatuses, STATUS_LABEL } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Review order" };
@@ -76,7 +78,9 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
   ]);
 
   const canReview = order.status === "pending_payment" && !!proof;
-  const mapOk = order.homeAddressLink.startsWith("https://");
+  // Orders from before the address form (Dec 2026) have only a Google Maps link.
+  const written = order.addressStreet ? formatAddress(order) : null;
+  const mapOk = !written && order.homeAddressLink.startsWith("https://");
 
   return (
     <>
@@ -138,11 +142,13 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
             <dl className="mt-4 space-y-3.5">
               <Fact label="Name">{order.buyerName}</Fact>
               <Fact label="Email">{order.email}</Fact>
-              <Fact label="Contact number">{order.contactNumber}</Fact>
+              <Fact label="Contact number">{formatPhone(order.contactNumber)}</Fact>
               <Fact label="Name of University/College">{order.university}</Fact>
               <Fact label="University/College Address">{order.universityAddress}</Fact>
               <Fact label="Home address">
-                {mapOk ? (
+                {written ? (
+                  written
+                ) : mapOk ? (
                   <a href={order.homeAddressLink} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
                     Open in Google Maps
                   </a>

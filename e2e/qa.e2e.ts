@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { encode } from "next-auth/jwt";
 import { E2E_PORT } from "../playwright.config";
-import { PHONE, placeOrder, signInAdmin } from "./helpers";
+import { PHONE, placeOrder, signInAdmin, fillCheckout } from "./helpers";
 
 // Sprint 2 QA: things a hostile or careless visitor might do. Throwaway rows only; all removed afterwards.
 const RUN = Date.now();
@@ -61,16 +61,7 @@ test("a tampered cart never changes what is charged, and bad carts are refused",
     await page.getByRole("button", { name: "Add to cart" }).click();
     await page.getByText("Added to your cart.").waitFor();
     await page.goto("/checkout");
-    await page.getByLabel("Full name").fill("E2E Tamper");
-    await page.getByLabel("University", { exact: true }).fill("Test University");
-    await page.getByLabel("University address").fill("1 Test Street, Quezon City");
-    await page.getByLabel("Region of your university").selectOption("13");
-    await page.getByLabel("Home address (Google Maps link)").fill("https://maps.app.goo.gl/e2etest");
-    await page.getByLabel("Landmark near your home").fill("Beside the test store");
-    await page.getByLabel("Contact number").fill(PHONE);
-    await page.getByLabel("Email address", { exact: true }).fill(BUYER);
-    await page.getByLabel("Confirm email address").fill(BUYER);
-    await page.getByRole("checkbox").check();
+    await fillCheckout(page, { name: "E2E Tamper", email: BUYER });
 
     const attempt = async (items: unknown) => {
       await page.evaluate((v) => ((window as unknown as { __tamper?: string }).__tamper = v), JSON.stringify(items));

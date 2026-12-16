@@ -1,3 +1,4 @@
+import { formatAddress } from "@/lib/address";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
         items,
         totalCentavos: order.totalCentavos,
         universityAddress: order.universityAddress,
-        homeAddressLink: order.homeAddressLink,
+        homeAddress: formatAddress(order),
         homeLandmark: order.homeLandmark,
       },
       ticketFormUrl(),

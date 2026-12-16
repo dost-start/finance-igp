@@ -23,7 +23,7 @@ function Heading({ count }: { count?: number }) {
         ) : null}
       </h1>
       <Link
-        href="/shop"
+        href="/"
         className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/70 px-3.5 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-brand-yellow hover:bg-brand-yellow hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-300"
       >
         <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -62,7 +62,7 @@ export function CartView() {
               <p className="text-2xl font-extrabold tracking-tight sm:text-3xl">Your cart is empty.</p>
               <p className="mt-2 max-w-sm font-medium text-zinc-950/80">Pick something from the shop and it will show up here.</p>
               <Link
-                href="/shop"
+                href="/"
                 className="mt-6 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"
               >
                 Browse the shop

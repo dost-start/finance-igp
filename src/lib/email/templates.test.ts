@@ -6,7 +6,7 @@ const data = {
   items: [{ name: "START T-Shirt, Design A", size: "M", quantity: 2 }],
   totalCentavos: 99000,
   universityAddress: "Quezon City",
-  homeAddressLink: "https://maps.app.goo.gl/x",
+  homeAddress: "https://maps.app.goo.gl/x",
   homeLandmark: "Near the chapel",
 };
 
@@ -83,7 +83,7 @@ describe("Emails 3 to 8 (status updates)", () => {
     orderId: "R13000001",
     totalCentavos: 99000,
     universityAddress: "Quezon City",
-    homeAddressLink: "https://maps.app.goo.gl/x",
+    homeAddress: "https://maps.app.goo.gl/x",
     homeLandmark: "Near the chapel",
     at: new Date("2026-11-13T02:00:00Z"),
   };

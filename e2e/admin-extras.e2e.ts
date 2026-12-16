@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { signInAdmin } from "./helpers";
+import { signInAdmin, fillCheckout } from "./helpers";
 
 // Sprint 2D: audit log for every finance member, the tech-only product editor, and the store lock.
 // It uses throwaway finance and tech accounts and a throwaway product, so nothing real is edited, and
@@ -14,7 +14,9 @@ const BUYER = `e2e-extras-buyer-${RUN}@example.test`;
 const ORDER_UUID = "00000000-0000-4000-8000-0000000000e1";
 
 const sql = postgres(process.env.DATABASE_URL ?? "", { prepare: false, max: 1 });
-let storeRowExisted = false;
+// Assume the real row exists until setup proves otherwise: if setup fails (a database timeout), cleanup
+// must leave the live setting alone, not delete it.
+let storeRowExisted = true;
 
 test.beforeAll(async () => {
   storeRowExisted = (await sql`select 1 from store_settings where key = 'store_locked'`).length > 0;
@@ -64,16 +66,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   await buyerPage.getByRole("button", { name: "Add to cart" }).click();
   await buyerPage.getByText("Added to your cart.").waitFor();
   await buyerPage.goto("/checkout");
-  await buyerPage.getByLabel("Full name").fill("E2E Closed");
-  await buyerPage.getByLabel("University", { exact: true }).fill("Test University");
-  await buyerPage.getByLabel("University address").fill("1 Test Street, Quezon City");
-  await buyerPage.getByLabel("Region of your university").selectOption("13");
-  await buyerPage.getByLabel("Home address (Google Maps link)").fill("https://maps.app.goo.gl/e2etest");
-  await buyerPage.getByLabel("Landmark near your home").fill("Beside the test store");
-  await buyerPage.getByLabel("Contact number").fill("09171234567");
-  await buyerPage.getByLabel("Email address", { exact: true }).fill(BUYER);
-  await buyerPage.getByLabel("Confirm email address").fill(BUYER);
-  await buyerPage.getByRole("checkbox").check();
+  await fillCheckout(buyerPage, { name: "E2E Closed", email: BUYER, phone: "09171234567" });
 
   // 3. Finance closes the store (Store settings, from the pill in the header).
   await page.goto("/admin/settings");
@@ -149,7 +142,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   expect(edited.sizes).toEqual([{ size: "One size", available: true }, { size: "Large", available: false }]);
 
   //    The shop shows it straight away, at the new price.
-  await page.goto("/shop");
+  await page.goto("/");
   await expect(page.getByText("E2E Edited Product")).toBeVisible();
   await expect(page.locator("li", { hasText: "E2E Edited Product" })).toContainText("₱123.45");
 
@@ -159,7 +152,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   await page.getByLabel("On sale").uncheck();
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText("Saved “E2E Edited Product”.")).toBeVisible();
-  await page.goto("/shop");
+  await page.goto("/");
   await expect(page.getByText("E2E Edited Product")).toHaveCount(0);
 
   // 6. The audit log shows all of it, with who did it (finance can read it).

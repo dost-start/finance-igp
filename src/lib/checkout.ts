@@ -1,22 +1,7 @@
 import { z } from "zod";
 import { MAX_LINES, MAX_QTY } from "./cart";
 import { normalizePhone } from "./phone";
-import { isRegionCode } from "./regions";
-
-// Finance staff open the home-address link, so only Google Maps links are accepted.
-export function isGoogleMapsLink(value: string): boolean {
-  try {
-    const u = new URL(value);
-    if (u.protocol !== "https:") return false;
-    const host = u.hostname.toLowerCase();
-    if (host === "maps.app.goo.gl" || host === "maps.google.com") return true;
-    if (host === "goo.gl") return u.pathname.startsWith("/maps");
-    const isGoogle = host === "google.com" || host === "www.google.com" || /^(www\.)?google\.com\.[a-z]{2}$/.test(host);
-    return isGoogle && u.pathname.startsWith("/maps");
-  } catch {
-    return false;
-  }
-}
+import { looksLikeLink } from "./address";
 
 const lower = z.string().trim().toLowerCase();
 
@@ -26,27 +11,46 @@ export const checkoutItemSchema = z.object({
   quantity: z.number().int().min(1).max(MAX_QTY),
 });
 
-export const checkoutSchema = z
-  .object({
-    name: z.string().trim().min(2, "Enter your full name").max(120),
-    university: z.string().trim().min(2, "Enter the full name of your university or college").max(160),
-    universityAddress: z.string().trim().min(5, "Enter your university or college address").max(300),
-    regionCode: z.string().refine(isRegionCode, "Choose the region of your university"),
-    homeAddressLink: z
-      .string()
-      .trim()
-      .max(500)
-      .refine(isGoogleMapsLink, "Paste a Google Maps link, like https://maps.app.goo.gl/... or https://www.google.com/maps/..."),
-    homeLandmark: z.string().trim().min(2, "Add a landmark near your home").max(200),
-    contactNumber: z.string().trim().refine((v) => normalizePhone(v) !== null, "Enter a valid mobile number, like 0917 123 4567"),
-    email: lower.pipe(z.email("Enter a valid email address")).pipe(z.string().max(200)),
-    emailConfirm: lower,
-    consent: z.string().refine((v) => v === "on", "Please confirm you have read the Privacy Notice"),
-    idempotencyKey: z.uuid(),
-    website: z.string().max(0).optional(), // honeypot: real people never fill it
-    items: z.array(checkoutItemSchema).min(1, "Your cart is empty").max(MAX_LINES),
-  })
-  .refine((v) => v.email === v.emailConfirm, { path: ["emailConfirm"], message: "The two email addresses do not match" });
+// Each field's rule on its own, so the form can check a field the moment the buyer leaves it, with the same
+// messages the server sends back.
+export const checkoutFields = z.object({
+  name: z.string().trim().min(2, "Enter your full name").max(120),
+  university: z.string().trim().min(2, "Enter the full name of your university or college").max(160),
+  universityAddress: z.string().trim().min(5, "Enter your university or college address").max(300),
+  // The four address dropdowns hold PSGC codes; the server checks they are real and nest (src/lib/psgc).
+  addrRegion: z.string().regex(/^\d{10}$/, "Choose your region"),
+  addrProvince: z.string().max(10).optional().default(""),
+  addrCity: z.string().regex(/^\d{10}$/, "Choose your city or municipality"),
+  addrBarangay: z.string().regex(/^\d{10}$/, "Choose your barangay"),
+  addrStreet: z
+    .string()
+    .trim()
+    .min(5, "Enter your house or unit number, building and street")
+    .max(150, "Keep this under 150 characters")
+    .refine((v) => !looksLikeLink(v), "Type the address in words, not a link"),
+  addrPostal: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d{4}$/.test(v), "A postal code is 4 digits, or leave it empty"),
+  homeLandmark: z
+    .string()
+    .trim()
+    .min(3, "Add a landmark near your home")
+    .max(100, "Keep the landmark under 100 characters")
+    .refine((v) => !looksLikeLink(v), "Describe a landmark in words, not a link"),
+  contactNumber: z.string().trim().refine((v) => normalizePhone(v) !== null, "Enter a Philippine mobile number, like 0917 123 4567 or +63 917 123 4567"),
+  email: lower.pipe(z.email("Enter a valid email address")).pipe(z.string().max(200)),
+  emailConfirm: lower,
+  consent: z.string().refine((v) => v === "on", "Please confirm you have read the Privacy Notice"),
+  idempotencyKey: z.uuid(),
+  website: z.string().max(0).optional(), // honeypot: real people never fill it
+  items: z.array(checkoutItemSchema).min(1, "Your cart is empty").max(MAX_LINES),
+});
+
+export const checkoutSchema = checkoutFields.refine((v) => v.email === v.emailConfirm, {
+  path: ["emailConfirm"],
+  message: "The two email addresses do not match",
+});
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
@@ -54,11 +58,30 @@ export const FIELD_NAMES = [
   "name",
   "university",
   "universityAddress",
-  "regionCode",
-  "homeAddressLink",
+  "addrRegion",
+  "addrProvince",
+  "addrCity",
+  "addrBarangay",
+  "addrStreet",
+  "addrPostal",
   "homeLandmark",
   "contactNumber",
   "email",
   "emailConfirm",
   "consent",
 ] as const;
+
+export type FieldName = (typeof FIELD_NAMES)[number];
+
+// One field's problem, or null. The email confirmation is compared with the email as the server does it.
+export function fieldError(name: FieldName, value: string, all: Record<string, string> = {}): string | null {
+  if (name === "emailConfirm") {
+    const norm = (v: string) => v.trim().toLowerCase();
+    if (!value.trim()) return "Type your email address again";
+    return norm(value) === norm(all.email ?? "") ? null : "The two email addresses do not match";
+  }
+  if (name === "consent") return value === "on" ? null : "Please confirm you have read the Privacy Notice";
+  const rule = checkoutFields.shape[name];
+  const r = rule.safeParse(value);
+  return r.success ? null : (r.error.issues[0]?.message ?? "Check this field");
+}

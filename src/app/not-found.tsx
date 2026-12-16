@@ -9,7 +9,7 @@ export default function NotFound() {
         <h1 className="text-2xl font-semibold tracking-tight">This page could not be found.</h1>
         <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
           The address may be mistyped, or the product is no longer on sale.{" "}
-          <Link href="/shop" className="underline underline-offset-4">
+          <Link href="/" className="underline underline-offset-4">
             Back to the shop
           </Link>
         </p>

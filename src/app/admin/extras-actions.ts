@@ -66,7 +66,7 @@ export async function saveProduct(productId: string, _prev: ProductFormState, fo
     });
     updateTag("catalog"); // the shop shows the edit straight away
     revalidatePath("/");
-    revalidatePath("/shop");
+    revalidatePath("/launch");
   }
   redirect(`/admin/products?saved=${encodeURIComponent(after.name)}`);
 }
@@ -112,7 +112,7 @@ export async function createProduct(_prev: ProductFormState, formData: FormData)
   });
   updateTag("catalog");
   revalidatePath("/");
-  revalidatePath("/shop");
+  revalidatePath("/launch");
   redirect(`/admin/products?saved=${encodeURIComponent(data.name)}`);
 }
 
@@ -127,7 +127,7 @@ export async function setLaunchDate(formData: FormData) {
     await saveLaunchAt(iso, admin.id);
     await writeAudit(getDb(), { adminId: admin.id, action: "launch.update", before: { launchAt: before }, after: { launchAt: iso } });
   }
-  revalidatePath("/");
+  revalidatePath("/launch");
   revalidatePath("/admin", "layout");
   redirect("/admin/settings?launch=saved");
 }

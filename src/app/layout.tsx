@@ -25,9 +25,9 @@ export const metadata: Metadata = {
 // Runs before the first paint so the page never flashes the wrong theme. "theme" is light, dark, or missing (System).
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}})()`;
 
-// Also before the first paint: the logo intro (src/components/start-intro.tsx) plays on the landing page or the
-// shop, whichever is opened first, once per browser session, and never for people who ask for reduced motion.
-const INTRO_PATHS = ["/", "/shop"];
+// Also before the first paint: the logo intro (src/components/start-intro.tsx) plays on the shop (the home page) or the
+// landing page, whichever is opened first, once per browser session, and never for people who ask for reduced motion.
+const INTRO_PATHS = ["/", "/launch"];
 const INTRO_SCRIPT = `(function(){try{if(${JSON.stringify(INTRO_PATHS)}.indexOf(location.pathname)>-1&&!sessionStorage.getItem("${INTRO_SEEN_KEY}")&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.dataset.intro="playing"}catch(e){}})()`;
 
 // data-scroll-behavior="smooth": the shop scrolls smoothly within the page (src/app/shop.css), and this tells

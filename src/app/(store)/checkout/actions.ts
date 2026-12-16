@@ -6,6 +6,8 @@ import { FIELD_NAMES, checkoutSchema } from "@/lib/checkout";
 import { lineTotal } from "@/lib/money";
 import { formatOrderId } from "@/lib/order-id";
 import { lastFour, normalizePhone } from "@/lib/phone";
+import { psgc } from "@/lib/psgc";
+import { isRegionCode } from "@/lib/regions";
 import { headers } from "next/headers";
 import { checkoutKey, checkoutLimit, isBlocked, recordHit } from "@/lib/rate-limit";
 import { isStoreLocked } from "@/lib/store";
@@ -17,7 +19,7 @@ export type CheckoutState =
   | { ok: true; orderUuid: string }
   | { ok: false; message?: string; errors?: Partial<Record<(typeof FIELD_NAMES)[number], string>>; values?: Record<string, string> };
 
-const TEXT_FIELDS = ["name", "university", "universityAddress", "regionCode", "homeAddressLink", "homeLandmark", "contactNumber", "email", "emailConfirm"] as const;
+const TEXT_FIELDS = ["name", "university", "universityAddress", "addrRegion", "addrProvince", "addrCity", "addrBarangay", "addrStreet", "addrPostal", "homeLandmark", "contactNumber", "email", "emailConfirm"] as const;
 
 const fail = (message: string, values?: Record<string, string>): CheckoutState => ({ ok: false, message, values });
 
@@ -54,6 +56,14 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
     return { ok: false, errors, values };
   }
   const input = parsed.data;
+
+  // The address dropdowns: real PSGC codes, each inside the one above. The region also starts the Order ID.
+  if (!psgc.loaded) return fail("The address list is not available right now. Please try again in a few minutes.", values);
+  const resolved = psgc.resolve({ region: input.addrRegion, province: input.addrProvince, city: input.addrCity, barangay: input.addrBarangay });
+  if (!resolved.ok) return { ok: false, errors: { [resolved.error.field]: resolved.error.message }, values };
+  const address = resolved.address;
+  const regionCode = address.region.code.slice(0, 2);
+  if (!isRegionCode(regionCode)) return { ok: false, errors: { addrRegion: "Choose your region" }, values };
   const db = getDb();
 
   try {
@@ -94,17 +104,27 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
 
     const orderUuid = await db.transaction(async (tx) => {
       const seq = await tx.execute(sql`select nextval('order_number_seq')::int as n`);
-      const orderId = formatOrderId(input.regionCode, Number(seq[0].n));
+      const orderId = formatOrderId(regionCode, Number(seq[0].n));
       const [order] = await tx
         .insert(schema.orders)
         .values({
           orderId,
-          regionCode: input.regionCode,
+          regionCode,
           buyerName: input.name,
           university: input.university,
           universityAddress: input.universityAddress,
-          homeAddressLink: input.homeAddressLink,
+          homeAddressLink: "", // the Google Maps link is gone; older orders keep theirs
           homeLandmark: input.homeLandmark,
+          addressRegionCode: address.region.code,
+          addressRegion: address.region.name,
+          addressProvinceCode: address.province?.code ?? null,
+          addressProvince: address.province?.name ?? null,
+          addressCityCode: address.city.code,
+          addressCity: address.city.name,
+          addressBarangayCode: address.barangay.code,
+          addressBarangay: address.barangay.name,
+          addressStreet: input.addrStreet,
+          addressPostal: input.addrPostal || null,
           contactNumber: phone,
           contactLast4: lastFour(phone),
           email: input.email,
