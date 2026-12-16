@@ -34,8 +34,8 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await expect(page.locator("[data-slot=puzzle]")).toHaveCount(1); // the reserved puzzle slot exists and is empty
   expect(await page.locator("[data-slot=puzzle]").innerText()).toBe("");
 
-  // 2. The shop itself is always open to browse at /shop, with prices.
-  await page.goto("/shop");
+  // 2. The shop itself is the home page, always open to browse, with prices.
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: /The START\s*Collection/ })).toBeVisible();
   await expect(page.locator("main")).toContainText("₱");
 
@@ -61,7 +61,7 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await expect(page.getByText("Coming soon")).toHaveCount(0);
   await expect(page.getByText("The store opens in")).toHaveCount(0);
   const shopNow = page.getByRole("link", { name: "Shop now" });
-  await expect(shopNow).toHaveAttribute("href", "/shop");
+  await expect(shopNow).toHaveAttribute("href", "/");
   await shopNow.click();
   await expect(page).toHaveURL(/\/shop$/);
 

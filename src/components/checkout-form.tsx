@@ -316,7 +316,7 @@ export function CheckoutForm() {
           <div>
             <p className="text-2xl font-extrabold tracking-tight sm:text-3xl">Your cart is empty.</p>
             <p className="mt-2 max-w-sm font-medium text-zinc-950/80">Add something from the shop before checking out.</p>
-            <Link href="/shop" className="mt-6 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+            <Link href="/" className="mt-6 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
               Browse the shop
             </Link>
           </div>

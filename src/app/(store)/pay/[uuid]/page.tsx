@@ -31,7 +31,7 @@ async function Payment({ params }: { params: PageProps<"/pay/[uuid]">["params"] 
       <div className="lift-card mt-8 max-w-xl rounded-3xl border border-zinc-200/70 bg-white p-6 sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
         <p className="text-xl font-extrabold tracking-tight">This order is no longer open for payment.</p>
         <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">If you have questions, use the merch ticket form linked in your emails.</p>
-        <Link href="/shop" className="mt-5 inline-flex items-center rounded-full bg-sky-800 px-6 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-sky-900">
+        <Link href="/" className="mt-5 inline-flex items-center rounded-full bg-sky-800 px-6 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-sky-900">
           Back to the shop
         </Link>
       </div>

@@ -89,6 +89,9 @@ export function AddressFields({
         <option value="" disabled>
           {loading ? "Loading…" : placeholder}
         </option>
+        {/* After the server sends the form back, the lists load again; until they do, keep the place already
+            picked so the card still counts as filled in and nothing jumps back. */}
+        {value && !items.some((p) => p.code === value) && <option value={value}>Loading…</option>}
         {items.map((p) => (
           <option key={p.code} value={p.code}>
             {p.name}

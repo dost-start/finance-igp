@@ -38,7 +38,7 @@ async function ProductContent({ params }: { params: PageProps<"/products/[slug]"
   return (
     <main>
       <Link
-        href={`/shop#${shelf.id}`}
+        href={`/#${shelf.id}`}
         className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/70 px-3.5 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-brand-yellow hover:bg-brand-yellow hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-300"
       >
         <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -27,7 +27,7 @@ export function StoreChrome({ children }: { children: ReactNode }) {
       <header className="si-site-header sticky top-0 z-40">
         <div className="si-header-bar mx-auto flex w-full max-w-6xl items-center justify-between gap-1.5 px-4 py-3 min-[400px]:gap-3">
           <Link
-            href="/shop"
+            href="/"
             aria-label="START: COLLECTIONS home"
             className="flex shrink-0 items-center whitespace-nowrap text-sm font-extrabold tracking-tight sm:text-lg"
           >
@@ -50,7 +50,7 @@ export function StoreChrome({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <nav className="si-header-nav flex items-center gap-2.5 text-sm font-medium min-[380px]:gap-3 sm:gap-5">
-            <Link href="/shop" className="whitespace-nowrap decoration-brand-yellow decoration-2 underline-offset-[6px] hover:underline">
+            <Link href="/" className="whitespace-nowrap decoration-brand-yellow decoration-2 underline-offset-[6px] hover:underline">
               Shop
             </Link>
             <Link href="/track" className="whitespace-nowrap decoration-brand-yellow decoration-2 underline-offset-[6px] hover:underline">
