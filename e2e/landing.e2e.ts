@@ -5,7 +5,9 @@ import { signInAdmin } from "./helpers";
 // Sprint 3: the landing page (countdown, teaser, launch view) and the launch date setting.
 const START = new Date();
 const sql = postgres(process.env.DATABASE_URL ?? "", { prepare: false, max: 1 });
-let hadSetting = false;
+// Assume the real row exists until setup proves otherwise: if setup fails (a database timeout), cleanup
+// must leave the live setting alone, not delete it.
+let hadSetting = true;
 
 test.beforeAll(async () => {
   hadSetting = (await sql`select 1 from store_settings where key = 'launch_at'`).length > 0;

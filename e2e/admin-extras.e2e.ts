@@ -14,7 +14,9 @@ const BUYER = `e2e-extras-buyer-${RUN}@example.test`;
 const ORDER_UUID = "00000000-0000-4000-8000-0000000000e1";
 
 const sql = postgres(process.env.DATABASE_URL ?? "", { prepare: false, max: 1 });
-let storeRowExisted = false;
+// Assume the real row exists until setup proves otherwise: if setup fails (a database timeout), cleanup
+// must leave the live setting alone, not delete it.
+let storeRowExisted = true;
 
 test.beforeAll(async () => {
   storeRowExisted = (await sql`select 1 from store_settings where key = 'store_locked'`).length > 0;

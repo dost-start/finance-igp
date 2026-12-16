@@ -11,7 +11,9 @@ import { signInAdmin } from "./helpers";
 const START = new Date();
 const MARK = `e2e-reliability-${Date.now()}`;
 const sql = postgres(process.env.DATABASE_URL ?? "", { prepare: false, max: 1 });
-let hadLastBackup = false;
+// Assume the real row exists until setup proves otherwise: if setup fails (a database timeout), cleanup
+// must leave the live setting alone, not delete it.
+let hadLastBackup = true;
 const created: string[] = [];
 
 test.beforeAll(async () => {

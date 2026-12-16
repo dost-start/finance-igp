@@ -515,7 +515,7 @@ export function CheckoutForm() {
             <input id="homeLandmark" name="homeLandmark" maxLength={100} placeholder="Beside the barangay hall" defaultValue={val("homeLandmark")} className={inputClass} {...aria("homeLandmark")} />
           </Field>
           <Field id="contactNumber" label="Mobile number" hint="A Philippine mobile number, like 0917 123 4567. The rider may call or text it, and its last 4 digits let you track your order." error={err("contactNumber")}>
-            <input id="contactNumber" name="contactNumber" type="tel" inputMode="tel" autoComplete="tel" maxLength={17} placeholder="0917 123 4567" defaultValue={val("contactNumber")} className={inputClass} {...aria("contactNumber")} />
+            <input id="contactNumber" name="contactNumber" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0917 123 4567" defaultValue={val("contactNumber")} className={inputClass} {...aria("contactNumber")} />
           </Field>
           <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">Your address is used only to deliver this order through J&amp;T or LBC.</p>
         </Section>
