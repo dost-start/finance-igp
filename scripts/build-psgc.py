@@ -17,7 +17,8 @@ How the 10-digit PSGC code nests: RR PPP MM BBB = region, province, city/municip
   slot, so the 10-digit code puts them outside any province. The old 9-digit correspondence code still nests
   them under their geographic province, which is where buyers look for them; they are listed there.
 - The City of Manila has sub-municipalities (Tondo, Sampaloc...): their barangays belong to Manila.
-- BARMM's Special Geographic Area (level SGU) behaves like a province.
+- BARMM's Special Geographic Area and the City of Isabela are listed by PSA with no level at the province
+  slot; they are treated as provinces so buyers find them in the Province list.
 """
 import csv, json, os, re, sys, zipfile
 import xml.etree.ElementTree as ET
@@ -104,7 +105,7 @@ def main():
         if len(r) <= max(ci, ni, li):
             continue
         code, name, level = clean_code(r[ci]), " ".join(str(r[ni]).split()), str(r[li]).strip()
-        if len(code) != 10 or not name or not level:
+        if len(code) != 10 or not name:
             continue
         corr = clean_code(r[cri]).lstrip("0").zfill(9) if cri is not None and cri < len(r) and str(r[cri]).strip() else ""
         entries[code] = {"code": code, "name": name, "level": level, "corr": corr}
@@ -112,6 +113,11 @@ def main():
     by_level = lambda *lv: [e for e in entries.values() if e["level"] in lv]
     regions = sorted(by_level("Reg"), key=lambda e: e["code"])
     provinces = {e["code"]: e for e in by_level("Prov", "SGU")}
+    # PSA also lists groupings with no level at the province slot: "Special Geographic Area" (BARMM) and
+    # "City of Isabela (Not a Province)". Buyers look for those places there, so they become Province entries.
+    for e in by_level(""):
+        if e["code"][5:] == "00000" and e["code"][2:5] != "000":
+            provinces[e["code"]] = {**e, "name": e["name"].replace(" (Not a Province)", "")}
     prov_by_corr = {e["corr"][:4]: e["code"] for e in provinces.values() if e["corr"]}
     region_codes = {e["code"][:2] for e in regions}
     if not regions or not provinces:
