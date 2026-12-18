@@ -47,7 +47,7 @@ export const checkoutFields = z.object({
     .min(3, "Add a landmark near your home")
     .max(100, "Keep the landmark under 100 characters")
     .refine((v) => !looksLikeLink(v), "Describe a landmark in words, not a link"),
-  contactNumber: z.string().trim().refine((v) => normalizePhone(v) !== null, "Enter a Philippine mobile number, like 0917 123 4567 or +63 917 123 4567"),
+  contactNumber: z.string().trim().refine((v) => normalizePhone(v) !== null, "Enter a Philippine mobile number, like 09171234567 or +639171234567"),
   email: lower.pipe(z.email("Enter a valid email address")).pipe(z.string().max(200)),
   emailConfirm: lower,
   consent: z.string().refine((v) => v === "on", "Please confirm you have read the Privacy Notice"),

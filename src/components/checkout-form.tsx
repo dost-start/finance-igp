@@ -12,11 +12,23 @@ import { describeSelection } from "@/lib/sticker-pack";
 import { formatPeso } from "@/lib/money";
 import { AddressFields } from "@/components/address-fields";
 import { FIELD_NAMES, fieldError, type FieldName } from "@/lib/checkout";
+import { capPhoneInput } from "@/lib/phone";
 import { suggestSchoolNames } from "@/lib/school-abbreviations";
 import { YEAR_LEVELS } from "@/lib/year-level";
 
 const inputClass =
   "mt-1.5 h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base outline-none transition hover:border-zinc-400 focus-visible:border-brand-blue focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-blue/25 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-red-600/15 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-500";
+
+// The mobile number box takes digits only (and a + to start +63), at most 10 after the 0 or +63; anything else
+// typed or pasted is dropped on the spot, and the caret stays where the buyer was typing.
+function keepPhoneDigits(e: FormEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  const next = capPhoneInput(el.value);
+  if (next === el.value) return;
+  const caret = Math.max(0, (el.selectionStart ?? el.value.length) - (el.value.length - next.length));
+  el.value = next;
+  el.setSelectionRange(caret, caret);
+}
 
 function Field({ id, label, hint, error, children }: { id: string; label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode }) {
   return (
@@ -558,8 +570,8 @@ export function CheckoutForm() {
           <Field id="homeLandmark" label="Landmark near your home" hint="Words only, no links." error={err("homeLandmark")}>
             <input id="homeLandmark" name="homeLandmark" maxLength={100} placeholder="Beside the barangay hall" defaultValue={val("homeLandmark")} className={inputClass} {...aria("homeLandmark")} />
           </Field>
-          <Field id="contactNumber" label="Mobile number" hint="A Philippine mobile number, like 0917 123 4567. The rider may call or text it, and its last 4 digits let you track your order." error={err("contactNumber")}>
-            <input id="contactNumber" name="contactNumber" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0917 123 4567" defaultValue={val("contactNumber")} className={inputClass} {...aria("contactNumber")} />
+          <Field id="contactNumber" label="Mobile number" hint="A Philippine mobile number, like 09171234567. The rider may call or text it, and its last 4 digits let you track your order." error={err("contactNumber")}>
+            <input id="contactNumber" name="contactNumber" type="tel" inputMode="tel" autoComplete="tel" placeholder="09171234567" defaultValue={val("contactNumber")} onInput={keepPhoneDigits} className={inputClass} {...aria("contactNumber")} />
           </Field>
           <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">Your address is used only to deliver this order through J&amp;T or LBC.</p>
         </Section>
