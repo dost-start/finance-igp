@@ -131,7 +131,7 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       createdAt: schema.orders.createdAt,
       verifiedBy: sql<string | null>`(select a.email from admin_accounts a where a.id = ${schema.paymentProofs.verifiedBy})`,
       items: sql<string | null>`(
-        select string_agg(p.name || ' (' || oi.size || ') x' || oi.quantity, '; ' order by p.name)
+        select string_agg(p.name || ' (' || case when oi.selection is not null then 'Stickers: ' || (select string_agg(c, ', ' order by c) from jsonb_array_elements_text(oi.selection) c) else oi.size end || ') x' || oi.quantity, '; ' order by p.name)
         from order_items oi join products p on p.id = oi.product_id where oi.order_uuid = ${schema.orders.id}
       )`,
     })
@@ -226,7 +226,7 @@ const auditColumns = {
   addressPostal: schema.orders.addressPostal,
   homeAddressLink: schema.orders.homeAddressLink,
   items: sql<string | null>`(
-    select string_agg(p.name || ' (' || oi.size || ') x' || oi.quantity, '; ' order by p.name)
+    select string_agg(p.name || ' (' || case when oi.selection is not null then 'Stickers: ' || (select string_agg(c, ', ' order by c) from jsonb_array_elements_text(oi.selection) c) else oi.size end || ') x' || oi.quantity, '; ' order by p.name)
     from order_items oi join products p on p.id = oi.product_id where oi.order_uuid = ${schema.orders.id}
   )`,
   total: schema.orders.totalCentavos,

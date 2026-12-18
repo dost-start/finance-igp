@@ -7,6 +7,8 @@ import { useActionState, useEffect, useRef, useState, type CSSProperties, type F
 import { useFormStatus } from "react-dom";
 import { createOrder, type CheckoutState } from "@/app/(store)/checkout/actions";
 import { useCart } from "@/lib/cart-store";
+import { lineId } from "@/lib/cart";
+import { describeSelection } from "@/lib/sticker-pack";
 import { formatPeso } from "@/lib/money";
 import { AddressFields } from "@/components/address-fields";
 import { FIELD_NAMES, fieldError, type FieldName } from "@/lib/checkout";
@@ -361,7 +363,7 @@ export function CheckoutForm() {
   // One checkout page load keeps one key, so a double tap can never create two orders.
   const submit = (fd: FormData) => {
     fd.set("idempotencyKey", (keyRef.current ??= crypto.randomUUID()));
-    fd.set("items", JSON.stringify(items.map((i) => ({ productId: i.productId, size: i.size, quantity: i.quantity }))));
+    fd.set("items", JSON.stringify(items.map((i) => ({ productId: i.productId, size: i.size, quantity: i.quantity, ...(i.selection?.length ? { selection: i.selection } : {}) }))));
     return formAction(fd);
   };
 
@@ -604,13 +606,14 @@ export function CheckoutForm() {
         <h2 className="text-lg font-bold">Order summary</h2>
         <ul className="mt-4 divide-y divide-zinc-200 dark:divide-white/10 text-sm">
           {items.map((i) => (
-            <li key={`${i.productId}:${i.size}`} className="flex gap-3 py-3 first:pt-0">
+            <li key={lineId(i)} className="flex gap-3 py-3 first:pt-0">
               <Image src={i.image ?? "/products/jacket.svg"} alt="" width={56} height={56} unoptimized className="size-14 shrink-0 rounded-xl bg-product-backdrop object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{i.name}</p>
                 <p className="mt-0.5 text-zinc-500 dark:text-zinc-400">
-                  Size {i.size} · {i.quantity} × {formatPeso(i.unitPriceCentavos)}
+                  {i.selection?.length ? "Pack" : `Size ${i.size}`} · {i.quantity} × {formatPeso(i.unitPriceCentavos)}
                 </p>
+                {i.selection?.length ? <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Stickers: {describeSelection(i.selection)}</p> : null}
               </div>
               <p className="shrink-0 font-semibold tabular-nums">{formatPeso(i.unitPriceCentavos * i.quantity)}</p>
             </li>

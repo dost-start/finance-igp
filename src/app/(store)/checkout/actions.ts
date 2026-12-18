@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { FIELD_NAMES, checkoutSchema } from "@/lib/checkout";
 import { lineTotal } from "@/lib/money";
@@ -14,6 +14,7 @@ import { isStoreLocked } from "@/lib/store";
 import { dbLimitStore } from "@/lib/track";
 import { visitorAddress } from "@/lib/visitor";
 import { STORE_CLOSED_MESSAGE } from "@/lib/store-lock";
+import { SINGLE_STICKERS_ON_SALE, STICKER_PACK_TYPE, STICKER_TYPE, isStickerCode, normalizeSelection, selectionProblem } from "@/lib/sticker-pack";
 
 export type CheckoutState =
   | { ok: true; orderUuid: string }
@@ -82,17 +83,39 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
     const ids = [...new Set(input.items.map((i) => i.productId))];
     const rows = await db.select().from(schema.products).where(inArray(schema.products.id, ids));
     const byId = new Map(rows.map((p) => [p.id, p]));
+    // A sticker pack's five codes must be sticker designs on sale right now (src/lib/sticker-pack.ts).
+    const packDesigns = input.items.some((i) => byId.get(i.productId)?.productType === STICKER_PACK_TYPE)
+      ? new Set(
+          (await db.select({ code: schema.products.code }).from(schema.products).where(and(eq(schema.products.productType, STICKER_TYPE), eq(schema.products.active, true))))
+            .flatMap((r) => (r.code && isStickerCode(r.code) ? [r.code] : [])),
+        )
+      : new Set<string>();
 
     const unavailable: string[] = [];
+    let packProblem: string | null = null;
     const lines = input.items.map((i) => {
       const p = byId.get(i.productId);
       const sizeOk = p?.sizes.some((s) => s.size === i.size && s.available);
-      if (!p || !p.active || !sizeOk) {
+      const singleStickerOff = p?.productType === STICKER_TYPE && !SINGLE_STICKERS_ON_SALE;
+      if (!p || !p.active || !sizeOk || singleStickerOff) {
         unavailable.push(p?.name ?? "");
         return null;
       }
-      return { productId: p.id, size: i.size, quantity: i.quantity, unitPriceCentavos: p.priceCentavos };
+      let selection: string[] | null = null;
+      if (p.productType === STICKER_PACK_TYPE) {
+        const problem = selectionProblem(i.selection, packDesigns);
+        if (problem) {
+          packProblem ??= problem;
+          return null;
+        }
+        selection = normalizeSelection(i.selection ?? []);
+      } else if (i.selection?.length) {
+        unavailable.push(p.name);
+        return null;
+      }
+      return { productId: p.id, size: i.size, quantity: i.quantity, unitPriceCentavos: p.priceCentavos, selection };
     });
+    if (packProblem) return fail(`${packProblem}. Please check the sticker packs in your cart.`, values);
     if (unavailable.length) {
       const names = [...new Set(unavailable.filter((n) => n !== ""))];
       const which = names.length ? `: ${names.join(", ")}` : "";

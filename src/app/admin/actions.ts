@@ -53,7 +53,7 @@ async function loadOrder(orderUuid: string) {
 
 async function itemsFor(orderUuid: string) {
   return getDb()
-    .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity })
+    .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, selection: schema.orderItems.selection })
     .from(schema.orderItems)
     .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
     .where(eq(schema.orderItems.orderUuid, orderUuid));

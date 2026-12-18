@@ -126,7 +126,7 @@ export async function POST(request: Request) {
   // Email 1 goes out after the response, so a slow mail server never holds up the buyer.
   after(async () => {
     const items = await db
-      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity })
+      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, selection: schema.orderItems.selection })
       .from(schema.orderItems)
       .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
       .where(eq(schema.orderItems.orderUuid, order.id));

@@ -20,6 +20,7 @@ import { formatPeso } from "@/lib/money";
 import { formatAddress } from "@/lib/address";
 import { formatPhone } from "@/lib/phone";
 import { yearLevelLabel } from "@/lib/year-level";
+import { describeSelection } from "@/lib/sticker-pack";
 import { correctionTargets, generalNextStatuses, STATUS_LABEL } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Review order" };
@@ -58,7 +59,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
   const [[proof], items, events, [next], duplicates] = await Promise.all([
     db.select().from(schema.paymentProofs).where(eq(schema.paymentProofs.orderUuid, id)).limit(1),
     db
-      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, unit: schema.orderItems.unitPriceCentavos })
+      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, unit: schema.orderItems.unitPriceCentavos, selection: schema.orderItems.selection })
       .from(schema.orderItems)
       .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
       .where(eq(schema.orderItems.orderUuid, id)),
@@ -205,8 +206,9 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
                   <div className="min-w-0">
                     <p className="font-medium">{i.name}</p>
                     <p className="text-zinc-500 dark:text-zinc-400">
-                      Size {i.size} · {i.quantity} × {formatPeso(i.unit)}
+                      {i.selection?.length ? "Sticker pack" : `Size ${i.size}`} · {i.quantity} × {formatPeso(i.unit)}
                     </p>
+                    {i.selection?.length ? <p className="mt-0.5 font-mono text-xs text-zinc-700 dark:text-zinc-300">Stickers: {describeSelection(i.selection)}</p> : null}
                   </div>
                   <p className="tabular-nums">{formatPeso(i.unit * i.quantity)}</p>
                 </li>

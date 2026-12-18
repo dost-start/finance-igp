@@ -10,6 +10,8 @@ export const checkoutItemSchema = z.object({
   productId: z.uuid(),
   size: z.string().min(1).max(30),
   quantity: z.number().int().min(1).max(MAX_QTY),
+  // A sticker pack's picked codes; checked against the database in the checkout action (src/lib/sticker-pack.ts).
+  selection: z.array(z.string().max(10)).max(20).optional(),
 });
 
 // Each field's rule on its own, so the form can check a field the moment the buyer leaves it, with the same

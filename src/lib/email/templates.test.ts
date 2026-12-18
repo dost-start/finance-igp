@@ -29,6 +29,10 @@ describe("Email 1 (order received)", () => {
     expect(text).toContain("no-reply address. Please do not reply.");
     expect(text).toContain("https://forms.example/ticket");
   });
+  it("lists a sticker pack's picked stickers in place of a size", () => {
+    const pack = renderEmail1({ ...data, items: [{ name: "START Mix & Match Sticker Pack", size: "One size", quantity: 1, selection: ["ST09", "ST01", "ST03", "ST04", "ST05"] }] }, null).text;
+    expect(pack).toContain("- 1 x START Mix & Match Sticker Pack (Stickers: ST01, ST03, ST04, ST05, ST09)");
+  });
   it("still reads well while the ticket form link is missing", () => {
     expect(renderEmail1(data, null).text).toContain("merch ticket form (link coming soon)");
     expect(ticketFormUrl({ MERCH_TICKET_FORM_URL: "" })).toBeNull();

@@ -49,7 +49,10 @@ export const products = pgTable("products", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
-  productType: text("product_type").notNull(), // tshirt, jacket, lanyard, tote, pin, sticker
+  productType: text("product_type").notNull(), // tshirt, jacket, lanyard, tote, pin, sticker, sticker_pack
+  // The finance product doc's code (ST01-ST16 for sticker designs, PK01 for the pick-5 pack). A sticker pack
+  // stores these codes, so a renamed design never changes what an old order says.
+  code: text("code").unique(),
   designVariant: text("design_variant"),
   priceCentavos: integer("price_centavos").notNull(),
   sizes: jsonb("sizes").$type<ProductSize[]>().notNull(),
@@ -106,6 +109,8 @@ export const orderItems = pgTable(
     size: text("size").notNull(),
     quantity: integer("quantity").notNull(),
     unitPriceCentavos: integer("unit_price_centavos").notNull(), // price snapshot at order time
+    // A sticker pack's five sticker codes, sorted, one per piece (src/lib/sticker-pack.ts). Null for every other item.
+    selection: jsonb("selection").$type<string[]>(),
   },
   (t) => [index("order_items_order_idx").on(t.orderUuid)],
 ).enableRLS();
