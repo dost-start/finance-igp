@@ -33,6 +33,9 @@ export function afterTry(result: string, attemptsBefore: number, now: Date): Aft
 
 export const claimUntil = (now: Date): Date => minutes(now, CLAIM_MINUTES);
 
+// The last_result a row carries while a sender has claimed it and is sending it.
+export const SENDING = "sending";
+
 export function outboxStateLabel(state: string, attempts: number): string {
   if (state === "sent") return "Sent";
   if (state === "gave_up") return `Gave up after ${attempts} tries`;

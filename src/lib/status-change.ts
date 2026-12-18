@@ -50,7 +50,7 @@ export async function changeStatus(admin: Admin, orderUuid: string, to: OrderSta
     if (updated.length === 0) return null;
     await tx.insert(schema.statusEvents).values({ orderUuid, status: to, changedBy: admin.id, note });
     await writeAudit(tx, { adminId: admin.id, action: "status.change", orderUuid, before: { status: order.status }, after: { status: to, note } });
-    const outboxId = isStatusEmailStatus(to) ? await queueEmail(tx, { orderUuid, template: STATUS_TEMPLATE[to], params: { status: to, note, at: at.toISOString() } }) : null;
+    const outboxId = isStatusEmailStatus(to) ? await queueEmail(tx, { orderUuid, template: STATUS_TEMPLATE[to], params: { status: to, note, at: at.toISOString() }, repeat: true }) : null;
     return { outboxId };
   });
   // Someone else changed it between the read and the write: report the current state, change nothing.

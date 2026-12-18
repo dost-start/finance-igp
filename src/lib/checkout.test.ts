@@ -103,14 +103,18 @@ describe("checkout schema", () => {
 });
 
 describe("sameOrder", () => {
-  it("matches the same email and total, ignoring case", async () => {
+  const shirt = { productId: "p1", size: "M", quantity: 2, selection: null };
+  const pack = { productId: "p2", size: "Pack", quantity: 1, selection: ["S03", "S01", "S02", "S05", "S04"] };
+
+  it("matches the same email and lines, ignoring case and order", async () => {
     const { sameOrder } = await import("./checkout");
-    expect(sameOrder({ email: "Ana@Example.com", totalCentavos: 45000 }, "ana@example.com", 45000)).toBe(true);
+    expect(sameOrder({ email: "Ana@Example.com", items: [shirt, pack] }, "ana@example.com", [{ ...pack, selection: ["S01", "S02", "S03", "S04", "S05"] }, shirt])).toBe(true);
   });
 
-  it("refuses a different email or total", async () => {
+  it("refuses a different email or different lines", async () => {
     const { sameOrder } = await import("./checkout");
-    expect(sameOrder({ email: "ana@example.com", totalCentavos: 45000 }, "ben@example.com", 45000)).toBe(false);
-    expect(sameOrder({ email: "ana@example.com", totalCentavos: 45000 }, "ana@example.com", 30000)).toBe(false);
+    expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ben@example.com", [shirt])).toBe(false);
+    expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ana@example.com", [{ ...shirt, quantity: 3 }])).toBe(false);
+    expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ana@example.com", [shirt, pack])).toBe(false);
   });
 });

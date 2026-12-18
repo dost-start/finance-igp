@@ -104,7 +104,7 @@ export async function rejectPayment(orderUuid: string, formData: FormData) {
     if (moved.length === 0) return null;
     await tx.insert(schema.statusEvents).values({ orderUuid, status: "payment_rejected", changedBy: admin.id, note: reason });
     await writeAudit(tx, { adminId: admin.id, action: "payment.reject", orderUuid, before: { status: "pending_payment" }, after: { status: "payment_rejected", reason } });
-    return (await queueEmail(tx, { orderUuid, template: EMAIL_9, params: { reason, deadline: deadline.toISOString() } })) ?? "";
+    return (await queueEmail(tx, { orderUuid, template: EMAIL_9, params: { reason, deadline: deadline.toISOString() }, repeat: true })) ?? "";
   });
   if (outboxId === null) stale(orderUuid);
 

@@ -1,10 +1,10 @@
 import "server-only";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { OutboxParams } from "@/db/schema";
 import { formatAddress } from "@/lib/address";
 import { mintTrackingToken, trackingUrl } from "@/lib/tracking";
-import { afterTry, claimUntil } from "./outbox-policy";
+import { CLAIM_MINUTES, SENDING, afterTry } from "./outbox-policy";
 import { sendOrderEmail } from "./send";
 import {
   REJECT_REASONS,
@@ -27,29 +27,39 @@ export const EMAIL_1 = "1-order-received";
 export const EMAIL_2 = "2-payment-confirmation";
 export const EMAIL_9 = "9-payment-rejected";
 
-// Queues one email inside the caller's transaction. Returns the row id, or null when this template was
-// already queued for the order (each template goes to a buyer once, see the unique index).
-export async function queueEmail(tx: Tx, input: { orderUuid: string; template: string; params?: OutboxParams }): Promise<string | null> {
-  const [row] = await tx
-    .insert(schema.emailOutbox)
-    .values({ orderUuid: input.orderUuid, template: input.template, params: input.params ?? {} })
-    .onConflictDoNothing()
-    .returning({ id: schema.emailOutbox.id });
+const t = schema.emailOutbox;
+
+// Times are compared with the database's clock (now()), never the app server's: a row's first
+// next_attempt_at comes from the database default, so a server clock that runs a little behind
+// would otherwise find a brand new row "not due yet" and leave it to the daily cron.
+const DB_NOW = sql`now()`;
+// A row that a sender has claimed and is still sending keeps its claim; any other row becomes due now.
+const DUE_UNLESS_CLAIMED = sql`case when ${t.lastResult} = ${SENDING} and ${t.nextAttemptAt} > now() then ${t.nextAttemptAt} else now() end`;
+const fresh = (params: OutboxParams) => ({ params, state: "pending", attempts: 0, lastResult: null, nextAttemptAt: DUE_UNLESS_CLAIMED, sentAt: null });
+
+// Queues one email inside the caller's transaction and returns the row id.
+// Email 1 and Email 2 go to a buyer once (the unique index): queueing again returns null and changes nothing.
+// A repeatable email (a second rejection, or a status the order reaches again after a correction) resets
+// the existing row with the new details and marks it to be sent even though this template went out before.
+export async function queueEmail(tx: Tx, input: { orderUuid: string; template: string; params?: OutboxParams; repeat?: boolean }): Promise<string | null> {
+  const params = input.params ?? {};
+  const insert = tx.insert(t).values({ orderUuid: input.orderUuid, template: input.template, params });
+  const [row] = await (input.repeat
+    ? insert.onConflictDoUpdate({ target: [t.orderUuid, t.template], set: fresh({ ...params, force: true }) })
+    : insert.onConflictDoNothing()
+  ).returning({ id: t.id });
   return row?.id ?? null;
 }
 
 // Queues Email 2 again for an order whose confirmation never arrived (or was lost). The row is reset
 // to a fresh start, and marked so that sending it mints a new tracking link even though Email 2 was
-// already sent once.
+// already sent once. A send that is under way right now is left to finish.
 export async function requeueConfirmation(tx: Tx, orderUuid: string): Promise<string> {
   const [row] = await tx
-    .insert(schema.emailOutbox)
+    .insert(t)
     .values({ orderUuid, template: EMAIL_2, params: { force: true } })
-    .onConflictDoUpdate({
-      target: [schema.emailOutbox.orderUuid, schema.emailOutbox.template],
-      set: { params: { force: true }, state: "pending", attempts: 0, lastResult: null, nextAttemptAt: new Date(), sentAt: null },
-    })
-    .returning({ id: schema.emailOutbox.id });
+    .onConflictDoUpdate({ target: [t.orderUuid, t.template], set: fresh({ force: true }) })
+    .returning({ id: t.id });
   return row.id;
 }
 
@@ -63,37 +73,38 @@ async function itemsFor(orderUuid: string) {
 
 type Order = typeof schema.orders.$inferSelect;
 
+type Rendered = { content: EmailContent; newTokenHash?: string };
+
 // Builds the email from the order as it is now plus the queued params. Email 2 needs the tracking
 // link: the caller passes the token it just minted, and a retry mints a new one (only its hash is
-// stored, so an old token cannot be recovered), which also retires any link from an earlier attempt.
-async function render(template: string, order: Order, params: OutboxParams, token: string | undefined): Promise<EmailContent | null> {
+// stored, so an old token cannot be recovered). The new hash is saved only once that email has gone
+// out, so a retry that fails never retires the link the buyer may already have.
+async function render(template: string, order: Order, params: OutboxParams, token: string | undefined): Promise<Rendered | null> {
   const ticket = ticketFormUrl();
   if (template === EMAIL_1) {
-    return renderEmail1(
-      { buyerName: order.buyerName, items: await itemsFor(order.id), totalCentavos: order.totalCentavos, universityAddress: order.universityAddress, homeAddress: formatAddress(order), homeLandmark: order.homeLandmark },
-      ticket,
-    );
+    return {
+      content: renderEmail1(
+        { buyerName: order.buyerName, items: await itemsFor(order.id), totalCentavos: order.totalCentavos, universityAddress: order.universityAddress, homeAddress: formatAddress(order), homeLandmark: order.homeLandmark },
+        ticket,
+      ),
+    };
   }
   if (template === EMAIL_2) {
     if (!order.trackingTokenHash) return null; // never confirmed: there is no tracking page to link to
-    let t = token;
-    if (!t) {
-      const minted = mintTrackingToken();
-      await getDb().update(schema.orders).set({ trackingTokenHash: minted.hash }).where(eq(schema.orders.id, order.id));
-      t = minted.token;
-    }
-    return renderEmail2(
-      { buyerName: order.buyerName, orderId: order.orderId, trackingUrl: trackingUrl(t), contactLast4: order.contactLast4, items: await itemsFor(order.id), totalCentavos: order.totalCentavos },
+    const minted = token ? null : mintTrackingToken();
+    const content = renderEmail2(
+      { buyerName: order.buyerName, orderId: order.orderId, trackingUrl: trackingUrl(token ?? minted!.token), contactLast4: order.contactLast4, items: await itemsFor(order.id), totalCentavos: order.totalCentavos },
       ticket,
     );
+    return { content, newTokenHash: minted?.hash };
   }
   if (template === EMAIL_9) {
     const reason = (REJECT_REASONS as readonly string[]).includes(params.reason ?? "") ? (params.reason as RejectReason) : null;
     if (!reason || !params.deadline) return null;
-    return renderEmail9({ buyerName: order.buyerName, reason, deadline: new Date(params.deadline) }, ticket);
+    return { content: renderEmail9({ buyerName: order.buyerName, reason, deadline: new Date(params.deadline) }, ticket) };
   }
   if (params.status && isStatusEmailStatus(params.status)) {
-    return renderStatusEmail(
+    const content = renderStatusEmail(
       params.status,
       {
         buyerName: order.buyerName,
@@ -107,6 +118,7 @@ async function render(template: string, order: Order, params: OutboxParams, toke
       },
       ticket,
     ).content;
+    return { content };
   }
   return null;
 }
@@ -126,37 +138,40 @@ export type DeliverResult = "sent" | "retry" | "gave_up" | "busy" | "missing";
 // sent, and a row that is not due (or already sent) is left alone.
 export async function deliverOutbox(id: string, opts: { trackingToken?: string } = {}): Promise<DeliverResult> {
   const db = getDb();
-  const now = new Date();
   const [row] = await db
-    .update(schema.emailOutbox)
-    .set({ nextAttemptAt: claimUntil(now) })
-    .where(and(eq(schema.emailOutbox.id, id), eq(schema.emailOutbox.state, "pending"), lte(schema.emailOutbox.nextAttemptAt, now)))
+    .update(t)
+    .set({ nextAttemptAt: sql`now() + ${sql.raw(`interval '${CLAIM_MINUTES} minutes'`)}`, lastResult: SENDING })
+    .where(and(eq(t.id, id), eq(t.state, "pending"), lte(t.nextAttemptAt, DB_NOW)))
     .returning();
   if (!row) return "busy";
+  const now = new Date();
 
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, row.orderUuid)).limit(1);
   if (!order) return "missing";
 
   // An email that went out before the outbox existed (or by another route) is not sent again,
-  // unless finance asked for it on purpose (Resend confirmation).
+  // unless it was asked for on purpose (Resend confirmation, or a repeat such as a second rejection).
   if (!row.params.force && (await alreadySent(order.id, row.template))) {
-    await db.update(schema.emailOutbox).set({ state: "sent", lastResult: "skipped: already sent", nextAttemptAt: now }).where(eq(schema.emailOutbox.id, id));
+    await db.update(t).set({ state: "sent", lastResult: "skipped: already sent", nextAttemptAt: now }).where(eq(t.id, id));
     return "sent";
   }
 
   let result: string;
   try {
-    const content = await render(row.template, order, row.params, opts.trackingToken);
-    result = content ? await sendOrderEmail({ orderUuid: order.id, template: row.template, to: order.email, content }) : "failed: nothing to send";
+    const rendered = await render(row.template, order, row.params, opts.trackingToken);
+    result = rendered ? await sendOrderEmail({ orderUuid: order.id, template: row.template, to: order.email, content: rendered.content }) : "failed: nothing to send";
+    if (result === "sent" && rendered?.newTokenHash) {
+      await db.update(schema.orders).set({ trackingTokenHash: rendered.newTokenHash }).where(eq(schema.orders.id, order.id));
+    }
   } catch {
     result = "failed: could not build the email";
   }
   // "nothing to send" can never succeed later, so it gives up at once.
   const next = result === "failed: nothing to send" ? { state: "gave_up" as const, attempts: row.attempts + 1, nextAttemptAt: now } : afterTry(result, row.attempts, now);
   await db
-    .update(schema.emailOutbox)
+    .update(t)
     .set({ state: next.state, attempts: next.attempts, nextAttemptAt: next.nextAttemptAt, lastResult: result, sentAt: next.state === "sent" ? now : null })
-    .where(eq(schema.emailOutbox.id, id));
+    .where(eq(t.id, id));
   return next.state === "sent" ? "sent" : next.state === "gave_up" ? "gave_up" : "retry";
 }
 
@@ -184,20 +199,22 @@ export async function deliverMany(ids: string[]): Promise<Record<DeliverResult, 
 // The cron's job: every email that is due for another try, oldest first.
 export async function deliverDue(limit = 100): Promise<Record<DeliverResult, number>> {
   const due = await getDb()
-    .select({ id: schema.emailOutbox.id })
-    .from(schema.emailOutbox)
-    .where(and(eq(schema.emailOutbox.state, "pending"), lte(schema.emailOutbox.nextAttemptAt, new Date())))
-    .orderBy(schema.emailOutbox.nextAttemptAt)
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.state, "pending"), lte(t.nextAttemptAt, DB_NOW)))
+    .orderBy(t.nextAttemptAt)
     .limit(limit);
   return deliverMany(due.map((d) => d.id));
 }
 
 // Finance's "Try again" on the email log: makes the chosen emails due now, including ones that gave up.
+// An email that is being sent at this moment is left alone, so it never goes out twice.
 export async function retryNow(ids: string[]): Promise<Record<DeliverResult, number>> {
   if (ids.length === 0) return deliverMany([]);
+  const notSendingNow = or(sql`${t.lastResult} is distinct from ${SENDING}`, lte(t.nextAttemptAt, DB_NOW));
   await getDb()
-    .update(schema.emailOutbox)
-    .set({ state: "pending", attempts: 0, nextAttemptAt: new Date() })
-    .where(and(inArray(schema.emailOutbox.id, ids), inArray(schema.emailOutbox.state, ["pending", "gave_up"])));
+    .update(t)
+    .set({ state: "pending", attempts: 0, nextAttemptAt: DB_NOW })
+    .where(and(inArray(t.id, ids), inArray(t.state, ["pending", "gave_up"]), notSendingNow));
   return deliverMany(ids);
 }

@@ -44,7 +44,8 @@ export function parseDataFilters(params: Params, now = new Date()): DataFilters 
   const monthIn = one(params.month);
   const month = monthIn && MONTH.test(monthIn) ? monthIn : manilaDate(now).slice(0, 7);
   const weekNum = Number(one(params.week));
-  const week = Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= 5 ? weekNum : null;
+  // Week 5 needs a 29th: February in a non-leap year has none, so it shows the whole month instead.
+  const week = Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= 5 && (weekNum - 1) * 7 < daysInMonth(month) ? weekNum : null;
   let from = one(params.from);
   let to = one(params.to);
   if (!validDate(from) || !validDate(to)) return { month, week, from: null, to: null };
@@ -53,7 +54,7 @@ export function parseDataFilters(params: Params, now = new Date()): DataFilters 
 }
 
 // Week N of a month is days 7N-6 to 7N, and week 5 runs from the 29th to the month's last day. February in a
-// non-leap year has no week 5, so it falls back to week 4's end.
+// non-leap year has no week 5; parseDataFilters never asks for it.
 export function weekBounds(month: string, week: number): { first: string; last: string } {
   const last = daysInMonth(month);
   const firstDay = Math.min((week - 1) * 7 + 1, last);

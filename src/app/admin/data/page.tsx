@@ -32,7 +32,7 @@ function Filters({ f }: { f: DataFilters }) {
             <option value="">Whole month</option>
             {[1, 2, 3, 4, 5].map((w) => (
               <option key={w} value={w}>
-                Week {w}
+                {w === 5 ? "Week 5 (29th to month end)" : `Week ${w}`}
               </option>
             ))}
           </select>

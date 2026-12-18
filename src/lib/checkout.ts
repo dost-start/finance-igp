@@ -91,7 +91,15 @@ export function fieldError(name: FieldName, value: string, all: Record<string, s
   return r.success ? null : (r.error.issues[0]?.message ?? "Check this field");
 }
 
-// A repeated checkout key belongs to the same order only when the email and the total match too.
-export function sameOrder(saved: { email: string; totalCentavos: number }, email: string, totalCentavos: number): boolean {
-  return saved.email.trim().toLowerCase() === email.trim().toLowerCase() && saved.totalCentavos === totalCentavos;
+type OrderLine = { productId: string; size: string; quantity: number; selection?: readonly string[] | null };
+const lineKey = (l: OrderLine) => `${l.productId}|${l.size}|${l.quantity}|${[...(l.selection ?? [])].sort().join(",")}`;
+
+// A repeated checkout key belongs to the same order only when the email and the cart lines match too. The
+// lines are compared as submitted, never re-priced, so a price change between the first try and a retry
+// still finds the order that was saved.
+export function sameOrder(saved: { email: string; items: readonly OrderLine[] }, email: string, items: readonly OrderLine[]): boolean {
+  if (saved.email.trim().toLowerCase() !== email.trim().toLowerCase()) return false;
+  const a = saved.items.map(lineKey).sort();
+  const b = items.map(lineKey).sort();
+  return a.length === b.length && a.every((k, i) => k === b[i]);
 }

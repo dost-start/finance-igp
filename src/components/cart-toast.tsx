@@ -19,7 +19,10 @@ const SHOW_MS = 4500;
 // the top of the screen, names what was added, offers View cart, and closes on its own after a few seconds. Hovering
 // or focusing it keeps it open; Escape or the close button dismisses it. Screen readers hear it through role=status.
 export function CartToast({ toast, onClose }: { toast: CartToastData | null; onClose: () => void }) {
-  const [paused, setPaused] = useState(false);
+  // Paused while hovered or focused. Keyed to the pop-up shown, so closing one while hovered never leaves the
+  // next one stuck open.
+  const [pausedId, setPausedId] = useState<number | null>(null);
+  const paused = toast !== null && pausedId === toast.id;
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -52,10 +55,10 @@ export function CartToast({ toast, onClose }: { toast: CartToastData | null; onC
       {toast && (
         <div
           key={toast.id}
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onFocus={() => setPaused(true)}
-          onBlur={() => setPaused(false)}
+          onMouseEnter={() => setPausedId(toast.id)}
+          onMouseLeave={() => setPausedId(null)}
+          onFocus={() => setPausedId(toast.id)}
+          onBlur={() => setPausedId(null)}
           data-testid="cart-toast"
           className={`cart-toast pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border-2 bg-white p-3 text-zinc-900 shadow-2xl shadow-zinc-950/20 dark:bg-zinc-900 dark:text-zinc-50 ${ring}`}
         >

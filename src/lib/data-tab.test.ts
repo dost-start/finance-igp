@@ -34,7 +34,10 @@ describe("weeks of a month", () => {
     expect(weekBounds("2027-01", 1)).toEqual({ first: "2027-01-01", last: "2027-01-07" });
     expect(weekBounds("2027-01", 4)).toEqual({ first: "2027-01-22", last: "2027-01-28" });
     expect(weekBounds("2027-01", 5)).toEqual({ first: "2027-01-29", last: "2027-01-31" });
-    expect(weekBounds("2027-02", 5)).toEqual({ first: "2027-02-28", last: "2027-02-28" });
+    expect(weekBounds("2028-02", 5)).toEqual({ first: "2028-02-29", last: "2028-02-29" });
+    // February 2027 has no week 5, so its days are never counted twice: the filter falls back to the whole month.
+    expect(parseDataFilters({ month: "2027-02", week: "5" }).week).toBeNull();
+    expect(parseDataFilters({ month: "2028-02", week: "5" }).week).toBe(5);
   });
 
   it("lists every Manila day of the range", () => {
