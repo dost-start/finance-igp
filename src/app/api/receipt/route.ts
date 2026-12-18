@@ -115,6 +115,10 @@ export async function POST(request: Request) {
       return queueEmail(tx, { orderUuid: order.id, template: EMAIL_1 });
     });
   } catch (e) {
+    // The file is already in Drive but no proof points to it: remove it so receipts never pile up
+    // unseen. A failed clean-up is only logged; the buyer's answer does not depend on it.
+    const store = getFileStore();
+    if (store.remove) await store.remove(fileId).catch(() => console.error("could not remove an orphaned receipt file"));
     // A second tap racing the first: the proof already exists, so treat it as submitted.
     if (typeof e === "object" && e && "code" in e && (e as { code?: string }).code === "23505") return reply(200, { ok: true, already: true });
     console.error("saving payment proof failed");
