@@ -1,3 +1,4 @@
+import { REGIONS } from "../regions";
 // The Philippine Standard Geographic Code list (PSA), as written by scripts/build-psgc.py. Pure functions over
 // the data so they can be tested with a small fixture; src/lib/psgc/index.ts binds them to the real list.
 export type PsgcData = {
@@ -6,6 +7,14 @@ export type PsgcData = {
   provinces: [code: string, name: string, region: string][];
   cities: [code: string, name: string, province: string | null, region: string][];
   barangays: Record<string, [code: string, name: string][]>;
+};
+
+// Regions go out in the standard order, NCR first, which is the order of REGIONS (matched by the two-digit
+// code). Anything not listed goes last.
+const ORDER: string[] = REGIONS.map((r) => r.code);
+const rank = (code: string) => {
+  const i = ORDER.indexOf(code.slice(0, 2));
+  return i === -1 ? ORDER.length : i;
 };
 
 export type Place = { code: string; name: string };
@@ -33,7 +42,7 @@ export function createPsgc(data: PsgcData) {
     loaded: data.regions.length > 0,
     source: data.source,
 
-    regions: (): Place[] => data.regions.map(([code, name]) => ({ code, name })),
+    regions: (): Place[] => data.regions.map(([code, name]) => ({ code, name })).sort((a, b) => rank(a.code) - rank(b.code)),
 
     // A region's provinces, plus "Cities not in a province" when it has such cities. NCR has none, so an
     // empty list means the Province dropdown is skipped and the cities come straight from the region.

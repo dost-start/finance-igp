@@ -16,6 +16,11 @@ describe("PSGC address list (fixture)", () => {
     expect(p.citiesOf("0700000000", NO_PROVINCE).map((c) => c.name)).toEqual(["Loose City"]);
     expect(p.citiesOf("0700000000", "0702200000").map((c) => c.name)).toEqual(["Test City", "Testtown"]);
   });
+  it("lists regions in the standard order, NCR first", () => {
+    expect(p.regions().map((r) => r.code)).toEqual(["1300000000", "0700000000"]);
+    const swapped = createPsgc({ ...(fixture as unknown as PsgcData), regions: [...(fixture as unknown as PsgcData).regions].reverse() });
+    expect(swapped.regions()[0].code).toBe("1300000000");
+  });
   it("accepts a real chain of codes and returns the names", () => {
     const r = p.resolve({ region: "1300000000", province: "", city: "1380600000", barangay: "1380601002" });
     expect(r).toEqual({ ok: true, address: { region: { code: "1300000000", name: "National Capital Region (NCR)" }, province: null, city: { code: "1380600000", name: "City of Testmanila" }, barangay: { code: "1380601002", name: "Barangay 2" } } });

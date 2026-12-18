@@ -99,8 +99,10 @@ function checkStep(form: HTMLFormElement, step: number): Record<string, string> 
   return out;
 }
 
-// The address on one line, as the courier will read it, from what is picked in the form right now.
-function courierLine(form: HTMLFormElement): string {
+// What the courier will read, from what is typed and picked in the form right now: name, mobile, the address on
+// one line, landmark and postal code, each as entered.
+type CourierRow = [label: string, value: string];
+function courierDetails(form: HTMLFormElement): CourierRow[] {
   const text = (id: string) => {
     const el = form.querySelector<HTMLSelectElement>(`select#${id}`);
     return el && el.value ? (el.selectedOptions[0]?.textContent ?? "") : "";
@@ -108,7 +110,15 @@ function courierLine(form: HTMLFormElement): string {
   const value = (id: string) => (form.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "").trim();
   const province = text("addrProvince");
   const barangay = form.querySelector<HTMLInputElement>("input#addrBarangay")?.dataset.picked ?? "";
-  return [value("addrStreet"), barangay, text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion"), value("addrPostal")].filter(Boolean).join(", ");
+  const address = [value("addrStreet"), barangay, text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion")].filter(Boolean).join(", ");
+  const rows: CourierRow[] = [
+    ["Name", value("name")],
+    ["Mobile", value("contactNumber")],
+    ["Address", address],
+    ["Landmark", value("homeLandmark")],
+    ["Postal code", value("addrPostal")],
+  ];
+  return rows.filter(([, v]) => v);
 }
 
 const backBtn =
@@ -283,7 +293,7 @@ export function CheckoutForm() {
   const [step, setStep] = useState(1);
   const [leaving, setLeaving] = useState(false);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
-  const [courier, setCourier] = useState("");
+  const [courier, setCourier] = useState<CourierRow[]>([]);
   // Fields the buyer has edited since the server last complained: their old message goes away at once.
   const [edited, setEdited] = useState<Record<string, true>>({});
   const [seenState, setSeenState] = useState(state);
@@ -390,7 +400,7 @@ export function CheckoutForm() {
       requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(focusTarget(Object.keys(problems)[0]))?.focus());
       return;
     }
-    if (step === 2) setCourier(courierLine(formRef.current!));
+    if (step === 2) setCourier(courierDetails(formRef.current!));
     goTo(step + 1);
   };
 
@@ -533,8 +543,8 @@ export function CheckoutForm() {
           <Field id="addrStreet" label="House or unit number, building, street" error={err("addrStreet")}>
             <input id="addrStreet" name="addrStreet" autoComplete="address-line1" maxLength={150} placeholder="Unit 4B, 123 Rizal Street" defaultValue={val("addrStreet")} className={inputClass} {...aria("addrStreet")} />
           </Field>
-          <Field id="addrPostal" label={<>Postal code <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span></>} error={err("addrPostal")}>
-            <input id="addrPostal" name="addrPostal" inputMode="numeric" autoComplete="postal-code" maxLength={4} placeholder="1100" defaultValue={val("addrPostal")} className={`${inputClass} sm:w-40`} {...aria("addrPostal")} />
+          <Field id="addrPostal" label={<span className="whitespace-nowrap">Postal code <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span></span>} error={err("addrPostal")}>
+            <input id="addrPostal" name="addrPostal" inputMode="numeric" autoComplete="postal-code" maxLength={4} placeholder="1100" defaultValue={val("addrPostal")} className={inputClass} {...aria("addrPostal")} />
           </Field>
           <Field id="homeLandmark" label="Landmark near your home" hint="Words only, no links." error={err("homeLandmark")}>
             <input id="homeLandmark" name="homeLandmark" maxLength={100} placeholder="Beside the barangay hall" defaultValue={val("homeLandmark")} className={inputClass} {...aria("homeLandmark")} />
@@ -562,10 +572,17 @@ export function CheckoutForm() {
             </>
           }
         >
-          {courier && (
+          {courier.length > 0 && (
             <div className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
               <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">This is what the courier will see</p>
-              <p className="mt-1 text-sm font-medium">{courier}</p>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                {courier.map(([label, v]) => (
+                  <div key={label} className="contents">
+                    <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
+                    <dd className="min-w-0 break-words font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
               <button type="button" onClick={() => goTo(2)} className="mt-2 text-xs font-semibold text-sky-800 underline underline-offset-2 dark:text-sky-300">
                 Change the address
               </button>

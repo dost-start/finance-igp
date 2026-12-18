@@ -14,3 +14,9 @@ describe("regions (PRD Appendix E)", () => {
     expect(isRegionCode("15")).toBe(false);
   });
 });
+
+describe("region order", () => {
+  it("is the standard order with NCR first", () => {
+    expect(REGIONS.map((r) => r.code)).toEqual(["13", "14", "01", "02", "03", "04", "17", "05", "06", "18", "07", "08", "09", "10", "11", "12", "16", "19"]);
+  });
+});
