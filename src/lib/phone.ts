@@ -18,3 +18,12 @@ export function formatPhone(stored: string): string {
 export function lastFour(normalized: string): string {
   return normalized.replace(/\D/g, "").slice(-4);
 }
+
+// While typing: keeps only digits (and a + at the very start, for +63), cut to one mobile number's worth: 10
+// digits after the 0 or +63, so 11 with a leading 0, 12 with 63, 10 without either.
+export function capPhoneInput(raw: string): string {
+  const plus = raw.trimStart().startsWith("+") ? "+" : "";
+  const digits = raw.replace(/\D/g, "");
+  const max = digits.startsWith("0") ? 11 : digits.startsWith("6") ? 12 : 10;
+  return plus + digits.slice(0, max);
+}
