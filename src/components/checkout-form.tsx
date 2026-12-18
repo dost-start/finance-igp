@@ -72,6 +72,10 @@ const STEP_FIELDS: Record<number, FieldName[]> = {
 };
 const STEP_OF: Record<string, number> = Object.fromEntries(Object.entries(STEP_FIELDS).flatMap(([n, fs]) => fs.map((f) => [f, Number(n)])));
 
+// The element to focus for a field with a problem. The barangay's code sits in a hidden field, so the visible
+// text box (same id) is the one to focus; ids come first in document order there.
+const focusTarget = (name: string) => `[id="${name}"]:not([type=hidden]), [name="${name}"]:not([type=hidden])`;
+
 const isField = (n: string): n is FieldName => (FIELD_NAMES as readonly string[]).includes(n);
 
 // Checks one card's fields in the form as it stands. The Province dropdown is only required when it is shown
@@ -100,7 +104,8 @@ function courierLine(form: HTMLFormElement): string {
   };
   const value = (id: string) => (form.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "").trim();
   const province = text("addrProvince");
-  return [value("addrStreet"), text("addrBarangay"), text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion"), value("addrPostal")].filter(Boolean).join(", ");
+  const barangay = form.querySelector<HTMLInputElement>("input#addrBarangay")?.dataset.picked ?? "";
+  return [value("addrStreet"), barangay, text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion"), value("addrPostal")].filter(Boolean).join(", ");
 }
 
 const backBtn =
@@ -346,7 +351,7 @@ export function CheckoutForm() {
         if (n !== step) goTo(n);
         setStepErrors(problems);
         setEdited({});
-        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus());
+        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(focusTarget(Object.keys(problems)[0]))?.focus());
         return;
       }
     }
@@ -379,7 +384,7 @@ export function CheckoutForm() {
     if (Object.keys(problems).length) {
       setStepErrors(problems);
       setEdited({});
-      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus());
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(focusTarget(Object.keys(problems)[0]))?.focus());
       return;
     }
     if (step === 2) setCourier(courierLine(formRef.current!));
