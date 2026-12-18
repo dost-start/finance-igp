@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { desc, eq, sql } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { getDb, schema } from "@/db";
 import { requireAdmin } from "@/lib/admin";
-import { AUDIT_ACTIONS, AUDIT_LABEL, auditLabel, describeAudit, isAuditAction } from "@/lib/audit";
+import { AUDIT_ACTIONS, AUDIT_LABEL, auditChanges, auditLabel, describeAudit, isAuditAction } from "@/lib/audit";
 import { formatManilaTime, groupByDay } from "@/lib/admin-dates";
 
 export const metadata: Metadata = { title: "Audit log" };
@@ -101,7 +102,16 @@ async function Audit({ searchParams }: { searchParams: PageProps<"/admin/audit">
                       <span className="block text-xs break-all text-zinc-500 dark:text-zinc-400">{r.email}</span>
                     </td>
                     <td className="px-3 py-2">{auditLabel(r.action)}</td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">{describeAudit(r.action, r.before as Record<string, unknown> | null, r.after as Record<string, unknown> | null)}</td>
+                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
+                      {describeAudit(r.action, r.before as Record<string, unknown> | null, r.after as Record<string, unknown> | null)}
+                      <ul className="mt-1 space-y-0.5">
+                        {auditChanges(r.action, r.before as Record<string, unknown> | null, r.after as Record<string, unknown> | null).map((c) => (
+                          <li key={c.label} className="break-words text-xs">
+                            <span className="font-semibold text-zinc-700 dark:text-zinc-300">{c.label}:</span> {c.from} <span aria-label="changed to">→</span> {c.to}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
                     <td className="px-3 py-2 font-mono">
                       {r.orderUuid && r.orderId ? (
                         <Link href={`/admin/orders/${r.orderUuid}`} className="underline underline-offset-4">
@@ -147,7 +157,7 @@ async function Audit({ searchParams }: { searchParams: PageProps<"/admin/audit">
 export default function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading the audit log…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading the audit log" />}>
         <Audit searchParams={searchParams} />
       </Suspense>
     </main>

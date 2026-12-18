@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { and, count, desc, gt, sql } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { runBackupNow } from "@/app/admin/extras-actions";
 import { getDb, schema } from "@/db";
 import { requireAdmin } from "@/lib/admin";
@@ -81,8 +82,9 @@ async function System({ searchParams }: { searchParams: PageProps<"/admin/system
         <Row label="Database" ok={ping.ok}>
           {ping.ok ? `Connected, answered in ${ping.ms} ms. ${orders} ${orders === 1 ? "order" : "orders"} stored.` : "Not answering. Tell the Technology team now."}
         </Row>
-        <Row label="Store">
-          {locked ? "Closed: no new orders or payments." : "Open."} The landing page is {hasLaunched(launchAt) ? "showing the launch view" : "counting down to"} {formatLaunch(launchAt)}.
+        <Row label="Store" ok={!locked}>
+          <strong>{locked ? "Locked." : "Open."}</strong> {locked ? "Buyers cannot place orders or pay right now." : "Buyers can order and pay now."} Launch date: {formatLaunch(launchAt)}.{" "}
+          {hasLaunched(launchAt) ? "That date has passed, so the landing page shows the launch view." : "The landing page counts down to it."}
         </Row>
         <Row label="Last backup" ok={backup ? !stale : false}>
           {backup ? (
@@ -165,7 +167,7 @@ async function System({ searchParams }: { searchParams: PageProps<"/admin/system
 export default function SystemPage({ searchParams }: PageProps<"/admin/system">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-600 dark:text-zinc-400">Loading system status…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading system status" />}>
         <System searchParams={searchParams} />
       </Suspense>
     </main>

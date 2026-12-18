@@ -1,4 +1,5 @@
 import { formatLaunch } from "./launch";
+import { formatPeso } from "./money";
 import { STATUS_LABEL } from "./status";
 import type { OrderStatus } from "@/db/schema";
 
@@ -81,4 +82,35 @@ export function describeAudit(action: string, before: Json, after: Json): string
     default:
       return "";
   }
+}
+
+// One before-and-after pair for the audit screen ("Price: ₱450 → ₱500"). describeAudit stays the short sentence;
+// this lists the values themselves, only where the sentence does not already say them.
+export type AuditChange = { label: string; from: string; to: string };
+
+const obj = (v: Json): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+const sizesText = (v: unknown): string => {
+  if (!Array.isArray(v) || v.length === 0) return "none";
+  return v
+    .map((s) => (s && typeof s === "object" && typeof (s as { size?: unknown }).size === "string" ? `${(s as { size: string }).size}${(s as { available?: unknown }).available === false ? " (sold out)" : ""}` : ""))
+    .filter(Boolean)
+    .join(", ");
+};
+const photoCount = (v: unknown): string => (Array.isArray(v) ? `${v.length} ${v.length === 1 ? "photo" : "photos"}` : "none");
+
+export function auditChanges(action: string, before: Json, after: Json): AuditChange[] {
+  const b = obj(before);
+  const a = obj(after);
+  const out: AuditChange[] = [];
+  if (action === "product.update") {
+    if (typeof b.name === "string" && typeof a.name === "string" && b.name !== a.name) out.push({ label: "Name", from: b.name, to: a.name });
+    if (typeof b.priceCentavos === "number" && typeof a.priceCentavos === "number" && b.priceCentavos !== a.priceCentavos) out.push({ label: "Price", from: formatPeso(b.priceCentavos), to: formatPeso(a.priceCentavos) });
+    if (typeof b.active === "boolean" && typeof a.active === "boolean" && b.active !== a.active) out.push({ label: "On sale", from: b.active ? "Yes" : "No", to: a.active ? "Yes" : "No" });
+    if (b.sizes !== undefined && a.sizes !== undefined && sizesText(b.sizes) !== sizesText(a.sizes)) out.push({ label: "Sizes", from: sizesText(b.sizes), to: sizesText(a.sizes) });
+    const urls = (v: unknown) => (Array.isArray(v) ? v.map((i) => (i && typeof i === "object" ? (i as { url?: unknown }).url : null)) : null);
+    if (urls(b.images) && urls(a.images) && JSON.stringify(urls(b.images)) !== JSON.stringify(urls(a.images))) out.push({ label: "Photos", from: photoCount(b.images), to: photoCount(a.images) });
+  } else if (action === "store.lock" || action === "store.unlock") {
+    if (typeof b.locked === "boolean" && typeof a.locked === "boolean") out.push({ label: "Store", from: b.locked ? "Locked" : "Open", to: a.locked ? "Locked" : "Open" });
+  }
+  return out;
 }

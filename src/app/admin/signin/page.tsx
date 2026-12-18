@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { auth, signIn } from "@/auth";
 import { findActiveAdmin } from "@/lib/admin-accounts";
 
@@ -39,7 +40,7 @@ async function SignIn({ searchParams }: { searchParams: PageProps<"/admin/signin
 export default function SignInPage({ searchParams }: PageProps<"/admin/signin">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading…</p>}>
+      <Suspense fallback={<LoadingSkeleton />}>
         <SignIn searchParams={searchParams} />
       </Suspense>
     </main>

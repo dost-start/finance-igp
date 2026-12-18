@@ -170,7 +170,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
       noValidate
     >
       <div className="space-y-5">
-        <Card n={1} title="The basics" note="What it is called and what kind of product it is.">
+        <Card n={1} title="The basics" note="Its name and what kind of product it is.">
           <div>
             <label htmlFor="name" className="text-sm font-semibold">
               Product name
@@ -214,7 +214,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                   Design variant <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span>
                 </label>
                 <input id="variant" name="variant" defaultValue={v.variant} maxLength={30} placeholder="e.g. A, or Dark" autoComplete="off" className={inputClass} />
-                <Hint>Tells apart designs of the same product, like Design A and Design B.</Hint>
+                <Hint>Only if you sell several designs of one product, like Design A and Design B.</Hint>
               </div>
 
               <div>
@@ -234,14 +234,14 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                     aria-describedby="slug-hint slug-error"
                   />
                 </div>
-                <Hint id="slug-hint">Leave it empty and it is made from the name. It cannot be changed after the product is added.</Hint>
+                <Hint id="slug-hint">Leave empty to make it from the name. You cannot change it later.</Hint>
                 <Err id="slug-error">{errors.slug}</Err>
               </div>
             </>
           )}
         </Card>
 
-        <Card n={2} title="Price" note="What buyers are charged at checkout.">
+        <Card n={2} title="Price" note="What buyers pay at checkout.">
           <div>
             <label htmlFor="price" className="text-sm font-semibold">
               Price in pesos
@@ -262,12 +262,12 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                 aria-describedby="price-hint price-error"
               />
             </div>
-            <Hint id="price-hint">Type 450 or 450.50. Orders already placed keep the price they were placed at.</Hint>
+            <Hint id="price-hint">Type 450 or 450.50. Orders already placed keep their old price.</Hint>
             <Err id="price-error">{errors.price}</Err>
           </div>
         </Card>
 
-        <Card n={3} title="Sizes" note="Tap the sizes you have. Mark one sold out to keep it listed but not orderable.">
+        <Card n={3} title="Sizes" note="Tap the sizes you have. Mark a size sold out to keep it listed but not orderable.">
           <div>
             <p className="text-sm font-semibold">Add a size</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -368,7 +368,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
           </div>
         </Card>
 
-        <Card n={4} title="Photos" note="Upload up to 6. The first one is the main photo shown on the shelf.">
+        <Card n={4} title="Photos" note="Up to 6. The first photo is the one shown in the shop.">
           <div>
             <label
               htmlFor="photo-files"
@@ -404,7 +404,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
               <span className="mt-3 block text-base font-semibold">{photoList.length >= MAX_PHOTOS ? "That is the most photos a product can have" : "Choose photos"}</span>
               {photoList.length < MAX_PHOTOS && <span className="mt-0.5 block text-sm text-zinc-500 dark:text-zinc-400">or drop them here</span>}
             </label>
-            <Hint id="photos-hint">JPG, PNG or WebP. Big photos are shrunk on your computer before they upload.</Hint>
+            <Hint id="photos-hint">JPG, PNG or WebP. Large photos are made smaller before they upload.</Hint>
             <Err id="photos-error">{errors.photos}</Err>
             <input type="hidden" name="photos" value={photosValue} />
           </div>
@@ -417,7 +417,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                     {(p.preview || p.url) && (
                       // A plain img so a missing file is visible straight away
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.url ?? p.preview ?? ""} alt={p.name ? `Photo ${i + 1}: ${p.name}` : `Photo ${i + 1}`} className={`size-full object-cover ${p.status === "uploading" ? "opacity-50" : ""}`} />
+                      <img src={p.url ?? p.preview ?? ""} alt={`${name.trim() || "Product"}, ${i === 0 ? "main photo" : `photo ${i + 1}`}`} className={`size-full object-cover ${p.status === "uploading" ? "opacity-50" : ""}`} />
                     )}
                     {i === 0 && p.status === "done" && <span className="absolute left-2 top-2 rounded-full bg-brand-yellow px-2.5 py-0.5 text-[0.7rem] font-extrabold text-zinc-950">Main</span>}
                     {p.status === "uploading" && (
@@ -468,7 +468,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
           <span>
             <span className="block text-base font-bold">{active ? "On sale" : "Hidden from the shop"}</span>
             <span className="mt-0.5 block text-sm leading-5 text-zinc-500 dark:text-zinc-400">
-              {active ? "Buyers can see and order it as soon as you save." : create ? "Finish it first and turn this on when it is ready." : "Turn this on to put it back in the shop."}
+              {active ? "Buyers can see and order it as soon as you save." : create ? "Turn this on when it is ready for buyers." : "Turn this on to put it back in the shop."}
             </span>
           </span>
         </label>

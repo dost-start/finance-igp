@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { auth, signOut } from "@/auth";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { MenuCloser } from "@/components/admin/menu-closer";
@@ -129,7 +130,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="flex flex-1 flex-col">
       <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
-      <Suspense fallback={<p className="p-8 text-sm text-zinc-500 dark:text-zinc-400">Loading…</p>}>
+      <Suspense fallback={<LoadingSkeleton />}>
         <Chrome>{children}</Chrome>
       </Suspense>
     </div>

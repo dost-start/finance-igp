@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { asc } from "drizzle-orm";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { getDb, schema } from "@/db";
 import { requireTech } from "@/lib/admin";
 import { formatPeso } from "@/lib/money";
@@ -73,7 +75,16 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
               </tr>
               {c.rows.map((p) => (
                 <tr key={p.id} className={p.active ? undefined : "text-zinc-500 dark:text-zinc-400"}>
-                  <td className="px-3 py-2">{p.name}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-3">
+                      {p.images[0]?.url ? (
+                        <Image src={p.images[0].url} alt={p.name} width={48} height={48} loading="lazy" unoptimized className="size-12 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-800" />
+                      ) : (
+                        <span aria-hidden="true" className="size-12 shrink-0 rounded-lg bg-zinc-100 dark:bg-zinc-800" />
+                      )}
+                      <span>{p.name}</span>
+                    </div>
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{formatPeso(p.priceCentavos)}</td>
                   <td className="px-3 py-2">{p.sizes.map((sz) => (sz.available ? sz.size : `${sz.size} (sold out)`)).join(", ")}</td>
                   <td className="px-3 py-2">{p.active ? "Yes" : "No, hidden"}</td>
@@ -95,7 +106,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
 export default function ProductsPage({ searchParams }: PageProps<"/admin/products">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading products…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading products" />}>
         <Products searchParams={searchParams} />
       </Suspense>
     </main>
