@@ -80,13 +80,15 @@ function Address({ r }: { r: AuditRow }) {
 }
 
 function Table({ rows }: { rows: AuditRow[] }) {
-  const cell = "px-2 py-3 align-top break-words";
+  const cell = "px-2 py-3 align-top";
+  // Words wrap at spaces; emails and references (one long word) may wrap anywhere so the table can shrink.
+  const words = `${cell} break-words`;
   return (
     <div className="overflow-x-auto lift-card rounded-2xl border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900">
       <table className="w-full min-w-[56rem] text-left text-[13px] lg:min-w-0">
         <thead className="bg-zinc-50 text-xs text-zinc-500 uppercase dark:bg-zinc-900 dark:text-zinc-400">
           <tr>
-            {AUDIT_COLUMNS.map((c) => (
+            {SCREEN_COLUMNS.map((c) => (
               <th key={c} scope="col" className={`px-2 py-2.5 font-medium ${c === "Total" ? "text-right" : ""}`}>
                 {c}
               </th>
@@ -101,18 +103,20 @@ function Table({ rows }: { rows: AuditRow[] }) {
                   {r.orderId}
                 </Link>
               </td>
-              <td className={cell}>{r.buyer}</td>
-              <td className={`${cell} [overflow-wrap:anywhere]`}>{r.email}</td>
-              <td className={cell}>{regionLabel(r.addressRegion, r.regionCode)}</td>
-              <td className={cell}>{schoolDisplayName(r.university)}</td>
+              <td className={`${cell} min-w-[10rem]`}>
+                <span className="block break-words font-medium">{r.buyer}</span>
+                <span className="block text-zinc-600 [overflow-wrap:anywhere] dark:text-zinc-400">{breakAfterAt(r.email)}</span>
+              </td>
+              <td className={words}>{regionLabel(r.addressRegion, r.regionCode)}</td>
+              <td className={words}>{schoolDisplayName(r.university)}</td>
               <td className={`${cell} whitespace-nowrap`}>{yearLevelLabel(r.yearLevel) || "—"}</td>
-              <td className={`${cell} min-w-[9rem]`}>
+              <td className={`${words} min-w-[8rem]`}>
                 <Address r={r} />
               </td>
-              <td className={`${cell} min-w-[8rem]`}>{r.items ?? ""}</td>
+              <td className={`${words} min-w-[8rem]`}>{r.items ?? ""}</td>
               <td className={`${cell} whitespace-nowrap text-right tabular-nums`}>{formatPeso(r.total)}</td>
               <td className={`${cell} font-mono [overflow-wrap:anywhere]`}>{r.reference ?? ""}</td>
-              <td className={cell}>{trackingLabel(r.status)}</td>
+              <td className={words}>{trackingLabel(r.status)}</td>
             </tr>
           ))}
         </tbody>
@@ -163,5 +167,23 @@ export default function ShopAuditPage({ searchParams }: PageProps<"/admin/shop-a
         <ShopAudit searchParams={searchParams} />
       </Suspense>
     </main>
+  );
+}
+
+// On screen the email sits under the buyer's name, so the table fits beside the sidebar without scrolling
+// sideways. The CSV keeps every column of AUDIT_COLUMNS, in the agreed order.
+const SCREEN_COLUMNS = AUDIT_COLUMNS.filter((c) => c !== "Email").map((c) => (c === "Buyer" ? "Buyer and email" : c));
+
+// Lets a long email wrap right after the @ (name on one line, domain on the next) before it ever breaks
+// inside a word.
+function breakAfterAt(email: string) {
+  const at = email.indexOf("@");
+  if (at < 0) return email;
+  return (
+    <>
+      {email.slice(0, at + 1)}
+      <wbr />
+      {email.slice(at + 1)}
+    </>
   );
 }
