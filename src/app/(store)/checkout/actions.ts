@@ -19,7 +19,7 @@ export type CheckoutState =
   | { ok: true; orderUuid: string }
   | { ok: false; message?: string; errors?: Partial<Record<(typeof FIELD_NAMES)[number], string>>; values?: Record<string, string> };
 
-const TEXT_FIELDS = ["name", "university", "universityAddress", "addrRegion", "addrProvince", "addrCity", "addrBarangay", "addrStreet", "addrPostal", "homeLandmark", "contactNumber", "email", "emailConfirm"] as const;
+const TEXT_FIELDS = ["name", "university", "universityAddress", "yearLevel", "addrRegion", "addrProvince", "addrCity", "addrBarangay", "addrStreet", "addrPostal", "homeLandmark", "contactNumber", "email", "emailConfirm"] as const;
 
 const fail = (message: string, values?: Record<string, string>): CheckoutState => ({ ok: false, message, values });
 
@@ -113,6 +113,7 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
           buyerName: input.name,
           university: input.university,
           universityAddress: input.universityAddress,
+          yearLevel: input.yearLevel,
           homeAddressLink: "", // the Google Maps link is gone; older orders keep theirs
           homeLandmark: input.homeLandmark,
           addressRegionCode: address.region.code,

@@ -80,6 +80,7 @@ export async function fillCheckout(page: Page, o: { name: string; email: string;
   await page.getByLabel("Full name").fill(o.name);
   await page.getByLabel("Name of University/College").fill("Test University");
   await page.getByLabel("University/College Address").fill("1 Test Street, Quezon City");
+  await page.getByLabel("Year level").selectOption("2nd_year");
   await page.getByRole("button", { name: "Continue" }).first().click();
   await page.getByLabel("Region").selectOption("1300000000");
   const city = page.getByLabel("City / Municipality");

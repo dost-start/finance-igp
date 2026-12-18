@@ -8,6 +8,7 @@ const valid = {
   name: "Juan Dela Cruz",
   university: "University of the Philippines Diliman",
   universityAddress: "Quezon City, Metro Manila",
+  yearLevel: "2nd_year",
   addrRegion: "1300000000",
   addrProvince: "",
   addrCity: "1380600000",

@@ -95,6 +95,7 @@ export type ExportRow = OrderRow & {
   contactNumber: string;
   university: string;
   universityAddress: string;
+  yearLevel: string | null;
   homeAddressLink: string;
   homeLandmark: string;
   addressStreet: string | null;
@@ -117,6 +118,7 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       contactNumber: schema.orders.contactNumber,
       university: schema.orders.university,
       universityAddress: schema.orders.universityAddress,
+      yearLevel: schema.orders.yearLevel,
       homeAddressLink: schema.orders.homeAddressLink,
       homeLandmark: schema.orders.homeLandmark,
       addressStreet: schema.orders.addressStreet,
@@ -179,6 +181,7 @@ export type AuditRow = {
   regionCode: string;
   addressRegion: string | null;
   university: string;
+  yearLevel: string | null;
   addressStreet: string | null;
   addressBarangay: string | null;
   addressCity: string | null;
@@ -215,6 +218,7 @@ const auditColumns = {
   regionCode: schema.orders.regionCode,
   addressRegion: schema.orders.addressRegion,
   university: schema.orders.university,
+  yearLevel: schema.orders.yearLevel,
   addressStreet: schema.orders.addressStreet,
   addressBarangay: schema.orders.addressBarangay,
   addressCity: schema.orders.addressCity,

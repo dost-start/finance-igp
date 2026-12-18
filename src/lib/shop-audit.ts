@@ -19,7 +19,7 @@ export const PAID_STATUSES: readonly OrderStatus[] = TRACKING.flatMap((t) => t.s
 
 export const trackingLabel = (s: OrderStatus): string => TRACKING.find((t) => (t.statuses as readonly OrderStatus[]).includes(s))?.label ?? "";
 
-export const AUDIT_COLUMNS = ["Order ID", "Buyer", "Email", "Region", "University", "Home Address", "Items + Quantity", "Total", "Reference Number", "Tracking Status"] as const;
+export const AUDIT_COLUMNS = ["Order ID", "Buyer", "Email", "Region", "University", "Year Level", "Home Address", "Items + Quantity", "Total", "Reference Number", "Tracking Status"] as const;
 
 export type ShopAuditFilters = {
   tracking?: TrackingKey;

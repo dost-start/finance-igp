@@ -11,6 +11,7 @@ import { formatPeso } from "@/lib/money";
 import { AddressFields } from "@/components/address-fields";
 import { FIELD_NAMES, fieldError, type FieldName } from "@/lib/checkout";
 import { suggestSchoolNames } from "@/lib/school-abbreviations";
+import { YEAR_LEVELS } from "@/lib/year-level";
 
 const inputClass =
   "mt-1.5 h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base outline-none transition hover:border-zinc-400 focus-visible:border-brand-blue focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-blue/25 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-red-600/15 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-500";
@@ -66,7 +67,7 @@ const STEP_TITLES = ["About you", "Delivery", "Email"] as const;
 // The fields of each card. A card's Continue stays put until every one of them passes the same rules the
 // server uses (src/lib/checkout.ts); the server still checks everything again.
 const STEP_FIELDS: Record<number, FieldName[]> = {
-  1: ["name", "university", "universityAddress"],
+  1: ["name", "university", "universityAddress", "yearLevel"],
   2: ["addrRegion", "addrProvince", "addrCity", "addrBarangay", "addrStreet", "addrPostal", "homeLandmark", "contactNumber"],
   3: ["email", "emailConfirm", "consent"],
 };
@@ -478,6 +479,23 @@ export function CheckoutForm() {
           <UniversityInput initial={val("university")} error={err("university")} />
           <Field id="universityAddress" label="University/College Address" error={err("universityAddress")}>
             <input id="universityAddress" name="universityAddress" placeholder="Street, city, province" defaultValue={val("universityAddress")} className={inputClass} {...aria("universityAddress")} />
+          </Field>
+          <Field id="yearLevel" label="Year level" error={err("yearLevel")}>
+            <div className="relative">
+              <select id="yearLevel" name="yearLevel" defaultValue={val("yearLevel")} className={`${inputClass} appearance-none pr-11`} {...aria("yearLevel")}>
+                <option value="" disabled>
+                  Choose your year level
+                </option>
+                {YEAR_LEVELS.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <svg viewBox="0 0 20 20" className="pointer-events-none absolute right-4 top-1/2 mt-0.5 size-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m5 7.5 5 5 5-5" />
+              </svg>
+            </div>
           </Field>
         </Section>
 

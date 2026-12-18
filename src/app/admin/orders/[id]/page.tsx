@@ -19,6 +19,7 @@ import { formatManilaShort } from "@/lib/email/templates";
 import { formatPeso } from "@/lib/money";
 import { formatAddress } from "@/lib/address";
 import { formatPhone } from "@/lib/phone";
+import { yearLevelLabel } from "@/lib/year-level";
 import { correctionTargets, generalNextStatuses, STATUS_LABEL } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Review order" };
@@ -145,6 +146,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
               <Fact label="Contact number">{formatPhone(order.contactNumber)}</Fact>
               <Fact label="Name of University/College">{order.university}</Fact>
               <Fact label="University/College Address">{order.universityAddress}</Fact>
+              <Fact label="Year level">{yearLevelLabel(order.yearLevel) || "Not asked (older order)"}</Fact>
               <Fact label="Home address">
                 {written ? (
                   written

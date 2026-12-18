@@ -68,6 +68,8 @@ export const orders = pgTable(
     buyerName: text("buyer_name").notNull(),
     university: text("university").notNull(),
     universityAddress: text("university_address").notNull(),
+    // Year level from checkout (Dec 2026), a key from src/lib/year-level.ts. Empty on older orders.
+    yearLevel: text("year_level"),
     homeAddressLink: text("home_address_link").notNull(),
     homeLandmark: text("home_landmark").notNull(),
     // The written delivery address (Dec 2026), from the PSGC dropdowns: codes for checking, names so the audit

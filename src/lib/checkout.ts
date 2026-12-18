@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_LINES, MAX_QTY } from "./cart";
 import { normalizePhone } from "./phone";
 import { looksLikeLink } from "./address";
+import { YEAR_LEVEL_KEYS } from "./year-level";
 
 const lower = z.string().trim().toLowerCase();
 
@@ -17,6 +18,7 @@ export const checkoutFields = z.object({
   name: z.string().trim().min(2, "Enter your full name").max(120),
   university: z.string().trim().min(2, "Enter the full name of your university or college").max(160),
   universityAddress: z.string().trim().min(5, "Enter your university or college address").max(300),
+  yearLevel: z.enum(YEAR_LEVEL_KEYS, "Choose your year level"),
   // The four address dropdowns hold PSGC codes; the server checks they are real and nest (src/lib/psgc).
   addrRegion: z.string().regex(/^\d{10}$/, "Choose your region"),
   addrProvince: z.string().max(10).optional().default(""),
@@ -58,6 +60,7 @@ export const FIELD_NAMES = [
   "name",
   "university",
   "universityAddress",
+  "yearLevel",
   "addrRegion",
   "addrProvince",
   "addrCity",

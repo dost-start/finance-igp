@@ -2,6 +2,7 @@ import { getDb, schema } from "@/db";
 import { getAdmin } from "@/lib/admin";
 import { formatAddress } from "@/lib/address";
 import { toCsv } from "@/lib/order-filters";
+import { yearLevelLabel } from "@/lib/year-level";
 import { EXPORT_LIMIT, listPaidOrders } from "@/lib/order-list";
 import { AUDIT_COLUMNS, auditQuery, parseAuditFilters, regionLabel, trackingLabel } from "@/lib/shop-audit";
 
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
 
   const filters = parseAuditFilters(Object.fromEntries(new URL(request.url).searchParams));
   const { rows } = await listPaidOrders(filters, null);
-  const body = rows.map((r) => [r.orderId, r.buyer, r.email, regionLabel(r.addressRegion, r.regionCode), r.university, formatAddress(r), r.items ?? "", (r.total / 100).toFixed(2), r.reference ?? "", trackingLabel(r.status)]);
+  const body = rows.map((r) => [r.orderId, r.buyer, r.email, regionLabel(r.addressRegion, r.regionCode), r.university, yearLevelLabel(r.yearLevel), formatAddress(r), r.items ?? "", (r.total / 100).toFixed(2), r.reference ?? "", trackingLabel(r.status)]);
 
   await getDb().insert(schema.auditLogs).values({
     adminId: admin.id,
