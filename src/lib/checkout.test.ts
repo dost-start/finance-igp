@@ -118,3 +118,11 @@ describe("sameOrder", () => {
     expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ana@example.com", [shirt, pack])).toBe(false);
   });
 });
+
+describe("school address length", () => {
+  it("says too short, with the minimum, instead of a generic error", () => {
+    expect(fieldError("universityAddress", "Qc")).toMatch(/^School address is too short.*5 characters/);
+    expect(fieldError("universityAddress", "")).toBe("Enter your university or college address");
+    expect(fieldError("universityAddress", "Quezon City")).toBeNull();
+  });
+});
