@@ -58,6 +58,24 @@ export function createPsgc(data: PsgcData) {
       return data.cities.filter((c) => c[3] === r2(regionCode) && c[2] === province).map(([code, name]) => ({ code, name }));
     },
 
+    // Every list above the barangay level, keyed by the exact /api/psgc query the checkout asks for
+    // ("" for regions, "?region=R" for provinces, "?region=R&province=P" for cities). The checkout loads this once
+    // (about 18 KB gzipped) so Province and City fill in the moment a region or province is picked. A list that
+    // is still loading can't be opened usefully: the browser shows only "Loading…" and doesn't refresh it.
+    upperLists(): Record<string, Place[]> {
+      const out: Record<string, Place[]> = { "": this.regions() };
+      for (const [region] of data.regions) {
+        const provinces = this.provincesOf(region);
+        if (provinces.length === 0) {
+          out[`?region=${region}&province=`] = this.citiesOf(region, "");
+          continue;
+        }
+        out[`?region=${region}`] = provinces;
+        for (const p of provinces) out[`?region=${region}&province=${p.code}`] = this.citiesOf(region, p.code);
+      }
+      return out;
+    },
+
     barangaysOf: (cityCode: string): Place[] => (data.barangays[cityCode] ?? []).map(([code, name]) => ({ code, name })),
 
     // The server's check of the four dropdowns: every code must be real and belong to the one above it.

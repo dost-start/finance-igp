@@ -30,6 +30,20 @@ function load(query: string): Promise<Place[]> {
   return p;
 }
 
+// Loads every list above barangays in one request, once per page, and files each under its own query so
+// load() answers from memory. Lists already asked for are left alone. If it fails, each level still loads on
+// its own.
+let warmed: Promise<void> | null = null;
+function warmUp(): Promise<void> {
+  warmed ??= fetch("/api/psgc?tree=1")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { lists?: Record<string, Place[]> } | null) => {
+      for (const [query, items] of Object.entries(d?.lists ?? {})) if (!cache.has(query)) cache.set(query, Promise.resolve(items));
+    })
+    .catch(() => {});
+  return warmed;
+}
+
 type List = { items: Place[]; loading: boolean; failed: boolean; retry: () => void };
 
 // Loads one list whenever its query changes; null query = nothing to load yet.
@@ -93,6 +107,9 @@ export function AddressFields({
   const [city, setCity] = useState(initial.addrCity);
   const [barangay, setBarangay] = useState(initial.addrBarangay);
 
+  useEffect(() => {
+    warmUp();
+  }, []);
   const regions = useList("");
   const noProvinces = region === NCR;
   const provinces = useList(region && !noProvinces ? `?region=${region}` : null);
@@ -109,7 +126,7 @@ export function AddressFields({
 
   const select = (id: string, value: string, onChange: (e: { target: { value: string } }) => void, items: Place[], loading: boolean, placeholder: string, disabled: boolean) => (
     <div className="relative">
-      <select id={id} name={id} value={value} onChange={onChange} disabled={disabled} className={`${inputClass} appearance-none pr-11 disabled:cursor-not-allowed disabled:opacity-60`} {...aria(id)}>
+      <select id={id} name={id} value={value} onChange={onChange} disabled={disabled || (loading && !value)} aria-busy={loading || undefined} className={`${inputClass} appearance-none pr-11 disabled:cursor-not-allowed disabled:opacity-60`} {...aria(id)}>
         <option value="" disabled>
           {loading ? "Loading…" : placeholder}
         </option>
