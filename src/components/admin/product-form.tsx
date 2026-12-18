@@ -170,7 +170,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
       noValidate
     >
       <div className="space-y-5">
-        <Card n={1} title="The basics" note="Its name and what kind of product it is.">
+        <Card n={1} title="The basics" note="Its name, as buyers see it in the shop.">
           <div>
             <label htmlFor="name" className="text-sm font-semibold">
               Product name
@@ -329,6 +329,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
             {sizes.length === 0 ? (
               <p className="mt-2 rounded-2xl border-2 border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">No sizes yet. Tap one above. Items without sizes use &ldquo;One size&rdquo;.</p>
             ) : (
+              <>
               <ul className="mt-2 divide-y divide-zinc-200 rounded-2xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
                 {sizes.map((s, i) => (
                   <li key={`${s.size}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
@@ -344,7 +345,8 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                     <button
                       type="button"
                       onClick={() => update(i, { available: !s.available })}
-                      aria-pressed={!s.available}
+                      aria-label={`Size ${s.size || i + 1}: ${s.available ? "available" : "sold out"}. Tap to mark it ${s.available ? "sold out" : "available"}.`}
+                      title={s.available ? "Tap to mark this size sold out" : "Tap to make this size available again"}
                       className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                         s.available ? "bg-emerald-100 text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-200" : "bg-red-100 text-red-900 hover:bg-red-200 dark:bg-red-950 dark:text-red-200"
                       }`}
@@ -362,6 +364,8 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                   </li>
                 ))}
               </ul>
+              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Tap Available or Sold out to switch a size. Sold-out sizes show crossed out in the shop.</p>
+              </>
             )}
             <input type="hidden" name="sizes" value={JSON.stringify(sizes)} />
             <Err id="sizes-error">{errors.sizes}</Err>
