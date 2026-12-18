@@ -37,3 +37,31 @@ describe("cart", () => {
     expect(parseCart(JSON.stringify([shirtM]))).toEqual([shirtM]);
   });
 });
+
+describe("add results", () => {
+  it("says added, merged, capped or full", async () => {
+    const { addItemWithResult } = await import("./cart");
+    expect(addItemWithResult([], shirtM).outcome).toBe("added");
+    expect(addItemWithResult([shirtM], shirtM).outcome).toBe("merged");
+    const capped = addItemWithResult([{ ...shirtM, quantity: MAX_QTY - 1 }], { ...shirtM, quantity: 3 });
+    expect(capped.outcome).toBe("capped");
+    expect(capped.addedQuantity).toBe(1);
+    expect(addItemWithResult([{ ...shirtM, quantity: MAX_QTY }], shirtM).addedQuantity).toBe(0);
+    const full = Array.from({ length: MAX_LINES }, (_, n) => ({ ...shirtM, productId: `p${n}` }));
+    const r = addItemWithResult(full, { ...shirtM, productId: "extra" });
+    expect(r.outcome).toBe("full");
+    expect(r.cart).toBe(full);
+  });
+  it("keeps two different sticker mixes apart and merges the same mix in any order", async () => {
+    const { addItemWithResult } = await import("./cart");
+    const pack: CartItem = { productId: "pk", slug: "sticker-pack", name: "Pack", unitPriceCentavos: 12500, size: "One size", quantity: 1, selection: ["ST01", "ST02", "ST03", "ST04", "ST05"] };
+    let c = addItemWithResult([], pack).cart;
+    c = addItemWithResult(c, { ...pack, selection: ["ST05", "ST04", "ST03", "ST02", "ST01"] }).cart;
+    expect(c).toHaveLength(1);
+    expect(c[0].quantity).toBe(2);
+    c = addItemWithResult(c, { ...pack, selection: ["ST06", "ST07", "ST08", "ST09", "ST10"] }).cart;
+    expect(c).toHaveLength(2);
+    expect(cartCount(c)).toBe(3);
+    expect(removeItem(c, { productId: "pk", size: "One size", selection: ["ST10", "ST09", "ST08", "ST07", "ST06"] })).toHaveLength(1);
+  });
+});
