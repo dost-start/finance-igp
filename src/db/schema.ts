@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -49,7 +50,10 @@ export const products = pgTable("products", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
-  productType: text("product_type").notNull(), // tshirt, jacket, lanyard, tote, pin, sticker
+  productType: text("product_type").notNull(), // tshirt, jacket, lanyard, tote, pin, sticker, sticker_pack
+  // The finance product doc's code (ST01-ST16 for sticker designs, PK01 for the pick-5 pack). A sticker pack
+  // stores these codes, so a renamed design never changes what an old order says.
+  code: text("code").unique(),
   designVariant: text("design_variant"),
   priceCentavos: integer("price_centavos").notNull(),
   sizes: jsonb("sizes").$type<ProductSize[]>().notNull(),
@@ -68,6 +72,8 @@ export const orders = pgTable(
     buyerName: text("buyer_name").notNull(),
     university: text("university").notNull(),
     universityAddress: text("university_address").notNull(),
+    // Year level from checkout (Dec 2026), a key from src/lib/year-level.ts. Empty on older orders.
+    yearLevel: text("year_level"),
     homeAddressLink: text("home_address_link").notNull(),
     homeLandmark: text("home_landmark").notNull(),
     // The written delivery address (Dec 2026), from the PSGC dropdowns: codes for checking, names so the audit
@@ -104,6 +110,8 @@ export const orderItems = pgTable(
     size: text("size").notNull(),
     quantity: integer("quantity").notNull(),
     unitPriceCentavos: integer("unit_price_centavos").notNull(), // price snapshot at order time
+    // A sticker pack's five sticker codes, sorted, one per piece (src/lib/sticker-pack.ts). Null for every other item.
+    selection: jsonb("selection").$type<string[]>(),
   },
   (t) => [index("order_items_order_idx").on(t.orderUuid)],
 ).enableRLS();
@@ -168,6 +176,31 @@ export const emailLogs = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("email_logs_sent_idx").on(t.sentAt)],
+).enableRLS();
+
+// Emails waiting to go out (or that went out), one row per order and template. A status change writes
+// its row in the same transaction, so an email can never be lost between the two. The unique index is
+// also the "send each template once per order" rule. params holds only what the template needs that
+// is not on the order (a finance note, a rejection reason); never a tracking token.
+export type OutboxParams = { status?: string; note?: string | null; at?: string; reason?: string; deadline?: string; force?: boolean };
+
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderUuid: uuid("order_uuid")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    template: text("template").notNull(),
+    params: jsonb("params").$type<OutboxParams>().notNull().default({}),
+    state: text("state").notNull().default("pending"), // pending | sent | gave_up
+    attempts: integer("attempts").notNull().default(0),
+    lastResult: text("last_result"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("email_outbox_order_template_unique").on(t.orderUuid, t.template), index("email_outbox_due_idx").on(t.state, t.nextAttemptAt)],
 ).enableRLS();
 
 // Payment QR codes are data, not code, so finance can change them without a deploy (NF10).

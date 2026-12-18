@@ -29,6 +29,10 @@ describe("Email 1 (order received)", () => {
     expect(text).toContain("no-reply address. Please do not reply.");
     expect(text).toContain("https://forms.example/ticket");
   });
+  it("lists a sticker pack's picked stickers in place of a size", () => {
+    const pack = renderEmail1({ ...data, items: [{ name: "START Mix & Match Sticker Pack", size: "One size", quantity: 1, selection: ["ST09", "ST01", "ST03", "ST04", "ST05"] }] }, null).text;
+    expect(pack).toContain("- 1 x START Mix & Match Sticker Pack (Stickers: ST01, ST03, ST04, ST05, ST09)");
+  });
   it("still reads well while the ticket form link is missing", () => {
     expect(renderEmail1(data, null).text).toContain("merch ticket form (link coming soon)");
     expect(ticketFormUrl({ MERCH_TICKET_FORM_URL: "" })).toBeNull();
@@ -167,5 +171,20 @@ describe("Emails 3 to 8 (status updates)", () => {
     expect(cleanNote("x".repeat(500))).toHaveLength(300);
     expect(cleanNote("   ")).toBeNull();
     expect(cleanNote(null)).toBeNull();
+  });
+});
+
+describe("STATUS_TEMPLATE", () => {
+  it("matches the template each status email renders with", async () => {
+    const { STATUS_EMAIL_STATUSES, STATUS_TEMPLATE, renderStatusEmail } = await import("./templates");
+    for (const status of STATUS_EMAIL_STATUSES) {
+      const { template } = renderStatusEmail(
+        status,
+        { buyerName: "A", orderId: "R13000001", totalCentavos: 100, universityAddress: "U", homeAddress: "H", homeLandmark: "", note: null, at: new Date() },
+        null,
+        { siteUrl: "https://example.com", refundTimeframe: "5 days" },
+      );
+      expect(STATUS_TEMPLATE[status]).toBe(template);
+    }
   });
 });

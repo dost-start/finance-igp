@@ -8,6 +8,7 @@ const valid = {
   name: "Juan Dela Cruz",
   university: "University of the Philippines Diliman",
   universityAddress: "Quezon City, Metro Manila",
+  yearLevel: "2nd_year",
   addrRegion: "1300000000",
   addrProvince: "",
   addrCity: "1380600000",
@@ -98,5 +99,22 @@ describe("checkout schema", () => {
     expect(fieldError("emailConfirm", "x@b.co", { email: "a@b.co" })).toBe("The two email addresses do not match");
     expect(fieldError("contactNumber", "0917 123 4567")).toBeNull();
     expect(fieldError("homeLandmark", "ok")).toBe("Add a landmark near your home");
+  });
+});
+
+describe("sameOrder", () => {
+  const shirt = { productId: "p1", size: "M", quantity: 2, selection: null };
+  const pack = { productId: "p2", size: "Pack", quantity: 1, selection: ["S03", "S01", "S02", "S05", "S04"] };
+
+  it("matches the same email and lines, ignoring case and order", async () => {
+    const { sameOrder } = await import("./checkout");
+    expect(sameOrder({ email: "Ana@Example.com", items: [shirt, pack] }, "ana@example.com", [{ ...pack, selection: ["S01", "S02", "S03", "S04", "S05"] }, shirt])).toBe(true);
+  });
+
+  it("refuses a different email or different lines", async () => {
+    const { sameOrder } = await import("./checkout");
+    expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ben@example.com", [shirt])).toBe(false);
+    expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ana@example.com", [{ ...shirt, quantity: 3 }])).toBe(false);
+    expect(sameOrder({ email: "ana@example.com", items: [shirt] }, "ana@example.com", [shirt, pack])).toBe(false);
   });
 });

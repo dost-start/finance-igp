@@ -9,6 +9,7 @@ const ONE_SIZE = sizes(["One size"]);
 
 type Seed = {
   slug: string;
+  code?: string | null;
   name: string;
   productType: string;
   designVariant: string | null;
@@ -23,6 +24,7 @@ const frontBack = (slug: string) => [photo(`${slug}-front`), photo(`${slug}-back
 
 // [number in the slug, name, design label]. The numbers keep the original design order, so removed
 // duplicates leave gaps (02, 04, 06 were the "(A)" copies of Just Start, START-DOST Star and Innovate).
+// This order is the finance doc's ST01-ST16 order, so the nth sticker gets code ST0n.
 const STICKERS: [string, string, string][] = [
   ["01", "START Stars Sticker", "Stars"],
   ["03", "Just Start Sticker", "Just Start"],
@@ -61,7 +63,10 @@ export const PRODUCTS: Seed[] = [
   ...["02", "03", "04", "05"].map((n): Seed => ({ slug: `lanyard-${n}`, name: `START Lanyard ${n}`, productType: "lanyard", designVariant: n, priceCentavos: 12000, sizes: ONE_SIZE, images: single(`lanyard-${n}`) })),
   { slug: "tote-light", name: "START Tote Bag", productType: "tote", designVariant: null, priceCentavos: 25000, sizes: ONE_SIZE, images: single("tote-light") },
   ...PINS.map(([name, variant], i): Seed => ({ slug: `pin-${num(i)}`, name, productType: "pin", designVariant: variant, priceCentavos: 8000, sizes: ONE_SIZE, images: single(`pin-${num(i)}`) })),
-  ...STICKERS.map(([n, name, variant]): Seed => ({ slug: `sticker-${n}`, name, productType: "sticker", designVariant: variant, priceCentavos: 3000, sizes: ONE_SIZE, images: single(`sticker-${n}`) })),
+  ...STICKERS.map(([n, name, variant], i): Seed => ({ slug: `sticker-${n}`, code: `ST${num(i)}`, name, productType: "sticker", designVariant: variant, priceCentavos: 3000, sizes: ONE_SIZE, images: single(`sticker-${n}`) })),
+  // PK01, pick any 5 of the 16 stickers (src/lib/sticker-pack.ts). PRICE IS A PLACEHOLDER (5 x the single
+  // sticker price) until finance confirms it; it is the product's price in the admin, so finance can change it.
+  { slug: "sticker-pack", code: "PK01", name: "START Mix & Match Sticker Pack", productType: "sticker_pack", designVariant: null, priceCentavos: 15000, sizes: ONE_SIZE, images: [photo("sticker-01"), photo("sticker-11"), photo("sticker-18")] },
 ];
 
 // Products no longer sold: old placeholders with no design, and duplicate stickers. The sync script

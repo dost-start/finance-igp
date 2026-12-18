@@ -10,15 +10,21 @@ import { ReceiptViewer } from "@/components/admin/receipt-viewer";
 import { ReviewActions } from "@/components/admin/review-actions";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { StatusControl } from "@/components/admin/status-control";
+import { resendConfirmation } from "@/app/admin/actions";
 import { getDb, schema } from "@/db";
 import { requireAdmin } from "@/lib/admin";
 import { findDuplicateReferences } from "@/lib/duplicates";
 import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
+import { templateLabel } from "@/lib/email/log";
+import { outboxStateLabel } from "@/lib/email/outbox-policy";
+import { PAID_STATUSES } from "@/lib/shop-audit";
 import { formatManilaShort } from "@/lib/email/templates";
 import { formatPeso } from "@/lib/money";
 import { formatAddress } from "@/lib/address";
 import { formatPhone } from "@/lib/phone";
+import { yearLevelLabel } from "@/lib/year-level";
+import { describeSelection } from "@/lib/sticker-pack";
 import { correctionTargets, generalNextStatuses, STATUS_LABEL } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Review order" };
@@ -28,8 +34,9 @@ const NOTICE: Record<string, string> = {
   reason: "Choose a reason before rejecting.",
   cancel_reason: "Add the reason for canceling. The buyer reads it in the email.",
   correction_reason: "Say what went wrong before saving a correction.",
+  resend_not_allowed: "A confirmation can only be resent for an order whose payment was confirmed.",
 };
-const DONE: Record<string, string> = { confirmed: "Payment confirmed. Next order waiting.", rejected: "Payment rejected. Next order waiting.", status: "Status updated.", corrected: "Status corrected and recorded. The buyer was not emailed." };
+const DONE: Record<string, string> = { confirmed: "Payment confirmed. Next order waiting.", rejected: "Payment rejected. Next order waiting.", status: "Status updated.", corrected: "Status corrected and recorded. The buyer was not emailed.", resent: "A new confirmation email with a new tracking link is on its way. The old link no longer works." };
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -54,10 +61,10 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1);
   if (!order) notFound();
   // These four do not depend on each other, so they run together instead of one round trip after another.
-  const [[proof], items, events, [next], duplicates] = await Promise.all([
+  const [[proof], items, events, [next], duplicates, emails] = await Promise.all([
     db.select().from(schema.paymentProofs).where(eq(schema.paymentProofs.orderUuid, id)).limit(1),
     db
-      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, unit: schema.orderItems.unitPriceCentavos })
+      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, unit: schema.orderItems.unitPriceCentavos, selection: schema.orderItems.selection })
       .from(schema.orderItems)
       .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
       .where(eq(schema.orderItems.orderUuid, id)),
@@ -75,6 +82,11 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
       .orderBy(asc(schema.paymentProofs.createdAt))
       .limit(1),
     findDuplicateReferences(id),
+    db
+      .select({ template: schema.emailOutbox.template, state: schema.emailOutbox.state, attempts: schema.emailOutbox.attempts, at: schema.emailOutbox.sentAt, created: schema.emailOutbox.createdAt })
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.orderUuid, id))
+      .orderBy(asc(schema.emailOutbox.createdAt)),
   ]);
 
   const canReview = order.status === "pending_payment" && !!proof;
@@ -145,6 +157,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
               <Fact label="Contact number">{formatPhone(order.contactNumber)}</Fact>
               <Fact label="Name of University/College">{order.university}</Fact>
               <Fact label="University/College Address">{order.universityAddress}</Fact>
+              <Fact label="Year level">{yearLevelLabel(order.yearLevel) || "Not asked (older order)"}</Fact>
               <Fact label="Home address">
                 {written ? (
                   written
@@ -203,8 +216,9 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
                   <div className="min-w-0">
                     <p className="font-medium">{i.name}</p>
                     <p className="text-zinc-500 dark:text-zinc-400">
-                      Size {i.size} · {i.quantity} × {formatPeso(i.unit)}
+                      {i.selection?.length ? "Sticker pack" : `Size ${i.size}`} · {i.quantity} × {formatPeso(i.unit)}
                     </p>
+                    {i.selection?.length ? <p className="mt-0.5 font-mono text-xs text-zinc-700 dark:text-zinc-300">Stickers: {describeSelection(i.selection)}</p> : null}
                   </div>
                   <p className="tabular-nums">{formatPeso(i.unit * i.quantity)}</p>
                 </li>
@@ -233,6 +247,35 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
                 </li>
               ))}
             </ol>
+          </section>
+
+          <section aria-labelledby="emails-heading" className="lift-card rounded-2xl border border-zinc-200/70 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+            <h2 id="emails-heading" className="text-lg font-extrabold tracking-tight">
+              Emails to the buyer
+            </h2>
+            {emails.length === 0 ? (
+              <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">None queued yet. Emails sent before the outbox existed are in the email log.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+                {emails.map((e) => (
+                  <li key={e.template} className="flex items-start justify-between gap-4 py-2">
+                    <span>{templateLabel(e.template)}</span>
+                    <span className={e.state === "sent" ? "text-zinc-500 dark:text-zinc-400" : "font-semibold text-red-800 dark:text-red-300"}>
+                      {outboxStateLabel(e.state, e.attempts)}
+                      {e.state === "sent" && e.at ? `, ${formatManilaShort(e.at)}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {order.trackingTokenHash && (PAID_STATUSES as readonly string[]).includes(order.status) && (
+              <form action={resendConfirmation.bind(null, order.id)} className="mt-4">
+                <button type="submit" className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                  Resend confirmation email
+                </button>
+                <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Sends Email 2 again with a new tracking link. The old link stops working.</p>
+              </form>
+            )}
           </section>
         </div>
       </div>

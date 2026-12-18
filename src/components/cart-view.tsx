@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { MAX_QTY } from "@/lib/cart";
+import { MAX_QTY, lineId, lineKey } from "@/lib/cart";
 import { useCart } from "@/lib/cart-store";
 import { formatPeso } from "@/lib/money";
 
-// Cart lines keep no product type, so cut-out art (stickers, pins) is recognised by its photo's file name; it sits
-// inside the frame instead of being cropped.
+// Cart lines keep no product type, so cut-out art (stickers, sticker packs, pins) is recognised by its photo's file
+// name; it sits inside the frame instead of being cropped.
 const isCutoutImage = (image: string | null | undefined) => /\/(sticker|pin)-/.test(image ?? "");
 
 // "Your cart" title with the item count and a way back to the shop.
@@ -84,9 +84,10 @@ export function CartView() {
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_22rem] lg:gap-8">
         <ul className="space-y-3">
           {items.map((i) => {
-            const key = { productId: i.productId, size: i.size };
+            const key = lineKey(i);
+            const what = i.selection?.length ? `${i.name} (${i.selection.join(", ")})` : `${i.name}, size ${i.size}`;
             return (
-              <li key={`${i.productId}:${i.size}`} className="flex gap-4 rounded-2xl border border-zinc-200/70 bg-white p-3 shadow-[0_10px_30px_-12px_rgb(18_18_18/0.18)] transition-shadow hover:shadow-[0_16px_40px_-14px_rgb(18_18_18/0.28)] sm:gap-5 sm:p-4 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-[0_10px_30px_-12px_rgb(0_0_0/0.6)]">
+              <li key={lineId(i)} className="flex gap-4 rounded-2xl border border-zinc-200/70 bg-white p-3 shadow-[0_10px_30px_-12px_rgb(18_18_18/0.18)] transition-shadow hover:shadow-[0_16px_40px_-14px_rgb(18_18_18/0.28)] sm:gap-5 sm:p-4 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-[0_10px_30px_-12px_rgb(0_0_0/0.6)]">
                 <Link href={`/products/${i.slug}`} className="shrink-0" aria-hidden="true" tabIndex={-1}>
                   <Image src={i.image ?? "/products/jacket.svg"} alt="" width={128} height={128} unoptimized className={`size-24 rounded-xl bg-product-backdrop sm:size-28 ${isCutoutImage(i.image) ? "object-contain p-2.5" : "object-cover"}`} />
                 </Link>
@@ -97,9 +98,14 @@ export function CartView() {
                         <span className="shop-name">{i.name}</span>
                       </Link>
                       <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
-                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Size: {i.size}</span>
+                        {!i.selection?.length && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Size: {i.size}</span>}
                         <span>{formatPeso(i.unitPriceCentavos)} each</span>
                       </p>
+                      {i.selection?.length ? (
+                        <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                          <span className="font-semibold">Stickers:</span> {i.selection.join(", ")}
+                        </p>
+                      ) : null}
                     </div>
                     <p className="shrink-0 text-lg font-bold tabular-nums">{formatPeso(i.unitPriceCentavos * i.quantity)}</p>
                   </div>
@@ -108,8 +114,9 @@ export function CartView() {
                       <button
                         type="button"
                         onClick={() => setQty(key, i.quantity - 1)}
-                        className="grid size-10 place-items-center rounded-full text-lg leading-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                        aria-label={`Decrease quantity of ${i.name}, size ${i.size}`}
+                        disabled={i.quantity <= 1}
+                        className="grid size-10 place-items-center rounded-full text-lg leading-none hover:bg-zinc-100 disabled:opacity-40 dark:hover:bg-zinc-800"
+                        aria-label={`Decrease quantity of ${what}`}
                       >
                         <span aria-hidden="true">−</span>
                       </button>
@@ -121,7 +128,7 @@ export function CartView() {
                         onClick={() => setQty(key, i.quantity + 1)}
                         disabled={i.quantity >= MAX_QTY}
                         className="grid size-10 place-items-center rounded-full text-lg leading-none hover:bg-zinc-100 disabled:opacity-40 dark:hover:bg-zinc-800"
-                        aria-label={`Increase quantity of ${i.name}, size ${i.size}`}
+                        aria-label={`Increase quantity of ${what}`}
                       >
                         <span aria-hidden="true">+</span>
                       </button>

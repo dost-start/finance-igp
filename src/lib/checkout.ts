@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_LINES, MAX_QTY } from "./cart";
 import { normalizePhone } from "./phone";
 import { looksLikeLink } from "./address";
+import { YEAR_LEVEL_KEYS } from "./year-level";
 
 const lower = z.string().trim().toLowerCase();
 
@@ -9,6 +10,8 @@ export const checkoutItemSchema = z.object({
   productId: z.uuid(),
   size: z.string().min(1).max(30),
   quantity: z.number().int().min(1).max(MAX_QTY),
+  // A sticker pack's picked codes; checked against the database in the checkout action (src/lib/sticker-pack.ts).
+  selection: z.array(z.string().max(10)).max(20).optional(),
 });
 
 // Each field's rule on its own, so the form can check a field the moment the buyer leaves it, with the same
@@ -17,6 +20,7 @@ export const checkoutFields = z.object({
   name: z.string().trim().min(2, "Enter your full name").max(120),
   university: z.string().trim().min(2, "Enter the full name of your university or college").max(160),
   universityAddress: z.string().trim().min(5, "Enter your university or college address").max(300),
+  yearLevel: z.enum(YEAR_LEVEL_KEYS, "Choose your year level"),
   // The four address dropdowns hold PSGC codes; the server checks they are real and nest (src/lib/psgc).
   addrRegion: z.string().regex(/^\d{10}$/, "Choose your region"),
   addrProvince: z.string().max(10).optional().default(""),
@@ -58,6 +62,7 @@ export const FIELD_NAMES = [
   "name",
   "university",
   "universityAddress",
+  "yearLevel",
   "addrRegion",
   "addrProvince",
   "addrCity",
@@ -84,4 +89,17 @@ export function fieldError(name: FieldName, value: string, all: Record<string, s
   const rule = checkoutFields.shape[name];
   const r = rule.safeParse(value);
   return r.success ? null : (r.error.issues[0]?.message ?? "Check this field");
+}
+
+type OrderLine = { productId: string; size: string; quantity: number; selection?: readonly string[] | null };
+const lineKey = (l: OrderLine) => `${l.productId}|${l.size}|${l.quantity}|${[...(l.selection ?? [])].sort().join(",")}`;
+
+// A repeated checkout key belongs to the same order only when the email and the cart lines match too. The
+// lines are compared as submitted, never re-priced, so a price change between the first try and a retry
+// still finds the order that was saved.
+export function sameOrder(saved: { email: string; items: readonly OrderLine[] }, email: string, items: readonly OrderLine[]): boolean {
+  if (saved.email.trim().toLowerCase() !== email.trim().toLowerCase()) return false;
+  const a = saved.items.map(lineKey).sort();
+  const b = items.map(lineKey).sort();
+  return a.length === b.length && a.every((k, i) => k === b[i]);
 }

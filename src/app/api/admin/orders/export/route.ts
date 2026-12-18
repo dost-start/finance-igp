@@ -5,6 +5,7 @@ import { filtersToQuery, parseFilters, toCsv } from "@/lib/order-filters";
 import { EXPORT_LIMIT, exportOrders } from "@/lib/order-list";
 import { STATUS_LABEL } from "@/lib/status";
 import { formatAddress } from "@/lib/address";
+import { yearLevelLabel } from "@/lib/year-level";
 
 // CSV of the orders matching the list's filters, for finance's spreadsheets. It holds buyers'
 // personal details, so only a signed-in active admin gets it, and each export is written to the audit log.
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   const filters = parseFilters(Object.fromEntries(new URL(request.url).searchParams));
   const rows = await exportOrders(filters);
 
-  const header = ["Order ID", "Status", "Buyer", "Email", "Contact number", "University/College", "University/College address", "Home address", "Landmark", "Items", "Total (PHP)", "Paid via", "Reference typed", "Receipt reading", "Amount read", "Verified by", "Ordered at", "Link"];
+  const header = ["Order ID", "Status", "Buyer", "Email", "Contact number", "University/College", "University/College address", "Year level", "Home address", "Landmark", "Items", "Total (PHP)", "Paid via", "Reference typed", "Receipt reading", "Amount read", "Verified by", "Ordered at", "Link"];
   const body = rows.map((r) => [
     r.orderId,
     STATUS_LABEL[r.status],
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
     r.contactNumber,
     r.university,
     r.universityAddress,
+    yearLevelLabel(r.yearLevel),
     formatAddress(r),
     r.homeLandmark,
     r.items ?? "",

@@ -6,6 +6,7 @@ import { formatAddress } from "@/lib/address";
 import { formatPeso } from "@/lib/money";
 import { OCR_FILTERS, PAGE_SIZE } from "@/lib/order-filters";
 import { listPaidOrders, productOptions, type AuditRow } from "@/lib/order-list";
+import { yearLevelLabel } from "@/lib/year-level";
 import { AUDIT_COLUMNS, REGION_OPTIONS, TRACKING, auditQuery, hasAuditFilters, parseAuditFilters, regionLabel, trackingLabel, type ShopAuditFilters } from "@/lib/shop-audit";
 
 export const metadata: Metadata = { title: "Shop audit" };
@@ -103,6 +104,7 @@ function Table({ rows }: { rows: AuditRow[] }) {
               <td className={`${cell} break-all`}>{r.email}</td>
               <td className={cell}>{regionLabel(r.addressRegion, r.regionCode)}</td>
               <td className={cell}>{r.university}</td>
+              <td className={`${cell} whitespace-nowrap`}>{yearLevelLabel(r.yearLevel) || "—"}</td>
               <td className={`${cell} min-w-[14rem]`}>
                 <Address r={r} />
               </td>

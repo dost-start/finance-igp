@@ -21,6 +21,8 @@ export function resultLabel(result: string): string {
   if (result === "sent") return "Sent";
   if (result.startsWith("failed")) return `Failed (${result.replace(/^failed:?\s*/, "") || "unknown reason"})`;
   if (result.startsWith("blocked")) return "Not sent: daily email limit reached";
+  if (result === "sending") return "Sending now";
+  if (result === "skipped: already sent") return "Already sent earlier";
   if (result.startsWith("skipped")) return "Not sent: email is not set up on this server";
   return result;
 }

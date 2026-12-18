@@ -95,6 +95,7 @@ export type ExportRow = OrderRow & {
   contactNumber: string;
   university: string;
   universityAddress: string;
+  yearLevel: string | null;
   homeAddressLink: string;
   homeLandmark: string;
   addressStreet: string | null;
@@ -117,6 +118,7 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       contactNumber: schema.orders.contactNumber,
       university: schema.orders.university,
       universityAddress: schema.orders.universityAddress,
+      yearLevel: schema.orders.yearLevel,
       homeAddressLink: schema.orders.homeAddressLink,
       homeLandmark: schema.orders.homeLandmark,
       addressStreet: schema.orders.addressStreet,
@@ -129,7 +131,7 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       createdAt: schema.orders.createdAt,
       verifiedBy: sql<string | null>`(select a.email from admin_accounts a where a.id = ${schema.paymentProofs.verifiedBy})`,
       items: sql<string | null>`(
-        select string_agg(p.name || ' (' || oi.size || ') x' || oi.quantity, '; ' order by p.name)
+        select string_agg(p.name || ' (' || case when oi.selection is not null then 'Stickers: ' || (select string_agg(c, ', ' order by c) from jsonb_array_elements_text(oi.selection) c) else oi.size end || ') x' || oi.quantity, '; ' order by p.name)
         from order_items oi join products p on p.id = oi.product_id where oi.order_uuid = ${schema.orders.id}
       )`,
     })
@@ -179,6 +181,7 @@ export type AuditRow = {
   regionCode: string;
   addressRegion: string | null;
   university: string;
+  yearLevel: string | null;
   addressStreet: string | null;
   addressBarangay: string | null;
   addressCity: string | null;
@@ -215,6 +218,7 @@ const auditColumns = {
   regionCode: schema.orders.regionCode,
   addressRegion: schema.orders.addressRegion,
   university: schema.orders.university,
+  yearLevel: schema.orders.yearLevel,
   addressStreet: schema.orders.addressStreet,
   addressBarangay: schema.orders.addressBarangay,
   addressCity: schema.orders.addressCity,
@@ -222,7 +226,7 @@ const auditColumns = {
   addressPostal: schema.orders.addressPostal,
   homeAddressLink: schema.orders.homeAddressLink,
   items: sql<string | null>`(
-    select string_agg(p.name || ' (' || oi.size || ') x' || oi.quantity, '; ' order by p.name)
+    select string_agg(p.name || ' (' || case when oi.selection is not null then 'Stickers: ' || (select string_agg(c, ', ' order by c) from jsonb_array_elements_text(oi.selection) c) else oi.size end || ') x' || oi.quantity, '; ' order by p.name)
     from order_items oi join products p on p.id = oi.product_id where oi.order_uuid = ${schema.orders.id}
   )`,
   total: schema.orders.totalCentavos,
