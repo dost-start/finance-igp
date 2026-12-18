@@ -63,3 +63,20 @@ export function countdownSentence(c: Countdown): string {
   const part = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return `Opens in ${part(c.days, "day")}, ${part(c.hours, "hour")} and ${part(c.minutes, "minute")}.`;
 }
+
+// Admin-only preview of the landing page (display only: it never touches launch_at or any setting).
+export type LaunchPreview = "countdown" | "live";
+
+// The preview applies only when the visitor is a signed-in admin AND asked for a known state. Anyone else
+// (a buyer who types ?preview=live) gets the normal page.
+export function resolvePreview(param: string | string[] | undefined, isAdmin: boolean): LaunchPreview | null {
+  if (!isAdmin) return null;
+  const value = Array.isArray(param) ? param[0] : param;
+  return value === "countdown" || value === "live" ? value : null;
+}
+
+// Which landing view to show. A preview wins over the real date; otherwise it follows the clock.
+export function landingPhase(nowMs: number, launchAt: string, preview: LaunchPreview | null): "countdown" | "live" {
+  if (preview) return preview;
+  return hasLaunched(launchAt, nowMs) ? "live" : "countdown";
+}
