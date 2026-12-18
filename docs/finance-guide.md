@@ -6,7 +6,7 @@ How to run the START: COLLECTIONS admin area. This file is generated from `src/l
 
 This is the thing you will do most. It takes four steps.
 
-1. Open the admin area and tap the order's Order ID in the list. Use the search box if you have the buyer's name or email.
+1. Tap Orders in the sidebar, then tap the order's Order ID. Use the search box if you have the buyer's name, email or Order ID.
 2. On the right, under Decision, tap the button for the next step, for example Move to In Production.
 3. Optional: type a short note first. It is printed in the email the buyer receives.
 4. That is it. The buyer is emailed and their tracking page updates straight away.
@@ -29,7 +29,7 @@ The list is sorted so the orders that need you come first.
 
 1. Orders marked Check first are at the top: a receipt number used twice, a receipt that does not match, or one that could not be read.
 2. The Receipt reading column is a hint from the buyer's phone. It never confirms a payment. You always compare the receipt yourself.
-3. Use the filters (status, payment, product, receipt reading) or the search box (Order ID, name or email) to narrow the list. Tap Clear filters to start again.
+3. Use the search box (Order ID, name or email), or tap More filters for status, payment, product and receipt reading. Tap Clear filters to start again.
 
 > A reused reference number means the same payment may be claimed twice. Open both orders before confirming either.
 
@@ -56,9 +56,9 @@ Use this when the receipt is unreadable, the amount is wrong, or the reference i
 
 For example, everything that is now in production.
 
-1. On the order list, tick the orders (the box at the top ticks all of them on the page).
-2. At the bottom, choose Move to and the status. Add a note if you want the buyers to read one.
-3. Tap Update. Each buyer is emailed for their own order.
+1. On the order list, tick the orders (the box at the top ticks all of them on the page). A greyed-out box means that order can't be moved in bulk: hover or focus it to see why.
+2. In the bar at the bottom, choose Move to and the status. Add a note if you want the buyers to read one.
+3. Tap Update selected orders. Each buyer is emailed for their own order.
 4. Orders that cannot make that move are skipped and listed, so nothing goes wrong silently.
 
 > Canceling needs a reason in the note. Confirming and rejecting payments are never done in bulk.
@@ -86,18 +86,27 @@ If a status was set by accident.
 A CSV file you can open in Excel or Google Sheets.
 
 1. Filter the list the way you want it (or leave it as it is for everything).
-2. Tap Export these orders to CSV above the table.
+2. Tap Export CSV above the table.
 3. Open the file. Each row has a link back to the order.
 
 > The file holds buyers' personal details. Keep it private and delete it when you are done.
+
+## Shop audit and Data
+
+Two read-only views in the sidebar for checking sales.
+
+1. Shop audit lists every paid order with its items, buyer and tracking status. Filter it, then tap Export CSV for a spreadsheet.
+2. Data counts paid orders per product, per region and per year level, with a daily trend. Pick a week of a month or your own dates, then tap Show the numbers.
+
+> Shop audit exports hold buyers' personal details too. Keep them private.
 
 ## See who did what
 
 The audit log records every confirmation, rejection, status change, correction, export, product edit and store switch.
 
-1. Tap Audit log at the top.
+1. Tap Audit log in the sidebar, under Manage.
 2. Use Show to pick one kind of action.
-3. Each row says who, what, when, and links to the order.
+3. Each row says who, what and when, lists the old and new values, and links to the order.
 
 > Nobody can edit or delete it.
 
@@ -105,22 +114,23 @@ The audit log records every confirmation, rejection, status change, correction, 
 
 Every email the system sends is listed, including the ones that failed.
 
-1. Tap Email log at the top.
+1. Tap Email log in the sidebar, under Manage.
 2. Tap Not delivered only to see problems.
 3. Gmail allows a limited number of emails a day. If it is nearly used up, actions that need an email wait and tell you so.
 
 ## Open or close the store, and the launch date
 
-Both are on the first screen of the admin area.
+Both are on the Store page: tap Store in the sidebar, under Manage. The Open or Closed tag beside it shows the store's state.
 
-1. Close the store to stop new orders and payments at once. Buyers see a friendly message. Orders already in stay yours to work on. Tap Reopen the store to open it again.
-2. The launch date controls the landing page countdown. Type a new date and time (Manila) and tap Save launch date. A date in the past shows launch day, which is handy for a preview.
+1. Tap Close the store to stop new orders and payments at once. Buyers see a friendly message. Orders already in stay yours to work on. Tap Reopen the store to open it again.
+2. The launch date controls the landing page countdown. Type a new date and time (Manila) and tap Save launch date.
+3. To see what buyers will see, tap Preview countdown or Preview launch day. It opens in a new tab and changes nothing: only signed-in admins see the preview.
 
-> After a preview, set the real launch date again.
+> Don't change the real launch date just to preview it. Use the preview buttons.
 
 ## If something looks wrong
 
 Check the System page, then tell the Technology team.
 
-1. Tap System at the top. A ⚠ marks anything that needs attention: the database, the nightly backup, emails, errors.
-2. Tell the Technology team what you were doing and what you saw. Release notes lists what changed in each version.
+1. Tap System in the sidebar, under Manage. A ⚠ marks anything that needs attention: the database, the nightly backup, emails, errors.
+2. Tell the Technology team what you were doing and what you saw. Release notes, at the bottom of the sidebar, lists what changed in each version.

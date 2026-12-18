@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { asc, desc, eq, ne } from "drizzle-orm";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { retryEmails } from "@/app/admin/actions";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -168,7 +169,7 @@ async function Log({ searchParams }: { searchParams: PageProps<"/admin/emails">[
 export default function EmailLogPage({ searchParams }: PageProps<"/admin/emails">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading the email log…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading the email log" />}>
         <Log searchParams={searchParams} />
       </Suspense>
     </main>

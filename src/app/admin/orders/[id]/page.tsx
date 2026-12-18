@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { and, asc, eq, ne } from "drizzle-orm";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -289,7 +290,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
 export default function OrderReviewPage({ params, searchParams }: PageProps<"/admin/orders/[id]">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading order…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading order" />}>
         <Review params={params} searchParams={searchParams} />
       </Suspense>
     </main>
