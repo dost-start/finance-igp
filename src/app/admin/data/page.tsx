@@ -8,7 +8,7 @@ import { formatPeso } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Data" };
 
-const fieldClass = "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950";
+const fieldClass = "mt-1 w-full min-w-0 rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950";
 const primaryButton = "rounded-full bg-sky-800 px-4 py-2 text-sm font-bold text-white transition hover:bg-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700";
 const card = "lift-card rounded-2xl border border-zinc-200/70 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900";
 
@@ -16,8 +16,8 @@ const card = "lift-card rounded-2xl border border-zinc-200/70 bg-white p-5 dark:
 // lives in the address and can be shared or bookmarked.
 function Filters({ f }: { f: DataFilters }) {
   return (
-    <div className={`mt-6 grid gap-4 lg:grid-cols-2 ${card} !p-4`}>
-      <form method="get" action="/admin/data" className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+    <div className={`mt-6 grid gap-4 xl:grid-cols-2 ${card} !p-4`}>
+      <form method="get" action="/admin/data" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3">
         <div>
           <label htmlFor="d-month" className="text-sm font-medium">
             Month
@@ -41,7 +41,7 @@ function Filters({ f }: { f: DataFilters }) {
           Show
         </button>
       </form>
-      <form method="get" action="/admin/data" className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+      <form method="get" action="/admin/data" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3">
         <div>
           <label htmlFor="d-from" className="text-sm font-medium">
             From
