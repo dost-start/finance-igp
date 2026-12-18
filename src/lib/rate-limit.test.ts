@@ -82,8 +82,9 @@ describe("checkout order limit", () => {
 
 describe("visitorAddress", () => {
   const headers = (h: Record<string, string>) => ({ get: (k: string) => h[k.toLowerCase()] ?? null });
-  it("takes the first forwarded address, else the real address, else unknown", () => {
-    expect(visitorAddress(headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }))).toBe("203.0.113.9");
+  it("trusts the Vercel header, then the real address, then the last forwarded entry, else unknown", () => {
+    expect(visitorAddress(headers({ "x-vercel-forwarded-for": "192.0.2.7", "x-real-ip": "198.51.100.4", "x-forwarded-for": "6.6.6.6" }))).toBe("192.0.2.7");
+    expect(visitorAddress(headers({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" }))).toBe("203.0.113.9");
     expect(visitorAddress(headers({ "x-real-ip": "198.51.100.4" }))).toBe("198.51.100.4");
     expect(visitorAddress(headers({}))).toBe("unknown");
   });
