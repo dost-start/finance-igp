@@ -65,7 +65,7 @@ describe("audit descriptions", () => {
     expect(auditLabel("something.new")).toBe("something.new");
   });
   it("describes status changes and corrections with their note or reason", () => {
-    expect(describeAudit("status.change", { status: "payment_confirmation" }, { status: "in_production", note: "Batch 1" })).toBe("Payment Confirmation to In Production, note: Batch 1");
+    expect(describeAudit("status.change", { status: "payment_confirmation" }, { status: "in_production", note: "Batch 1" })).toBe("Payment Confirmed to In Production, note: Batch 1");
     expect(describeAudit("status.correction", { status: "refund_successful" }, { status: "refund_in_process", reason: "Clicked too early" })).toBe("Refund Successful to Refund in Process, reason: Clicked too early");
     expect(describeAudit("status.change", { status: "in_production" }, { status: "out_for_shipping", note: null })).toBe("In Production to Out for Shipping");
   });

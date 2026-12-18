@@ -46,7 +46,7 @@ export function describeAudit(action: string, before: Json, after: Json): string
       return [move, why ? `${action === "status.correction" ? "reason" : "note"}: ${why}` : ""].filter(Boolean).join(", ");
     }
     case "payment.confirm":
-      return "Pending Payment to Payment Confirmation";
+      return "Pending Payment to Payment Confirmed";
     case "payment.reject": {
       const why = text(after, "reason");
       return why ? `Reason: ${why}` : "";

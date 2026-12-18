@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCHOOL_ACRONYMS } from "./school-acronyms.generated";
-import { expandSchoolAbbreviation, suggestSchoolNames } from "./school-abbreviations";
+import { expandSchoolAbbreviation, schoolDisplayName, suggestSchoolNames } from "./school-abbreviations";
 
 describe("suggestSchoolNames", () => {
   it("suggests the full name for an abbreviation, ignoring case and dots", () => {
@@ -20,5 +20,14 @@ describe("suggestSchoolNames", () => {
     expect(suggestSchoolNames("University of Cebu", SCHOOL_ACRONYMS)).toEqual([]);
     expect(suggestSchoolNames("Xyzzy", SCHOOL_ACRONYMS)).toEqual([]);
     expect(suggestSchoolNames("", SCHOOL_ACRONYMS)).toEqual([]);
+  });
+});
+
+describe("schoolDisplayName", () => {
+  it("shows the full name with the typed short form", () => {
+    expect(schoolDisplayName("DLSU")).toBe("De La Salle University (DLSU)");
+  });
+  it("leaves full names alone", () => {
+    expect(schoolDisplayName("University of Cebu")).toBe("University of Cebu");
   });
 });

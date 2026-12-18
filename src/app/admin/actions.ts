@@ -52,7 +52,7 @@ async function loadOrder(orderUuid: string) {
   return order ?? null;
 }
 
-// Confirm: Pending Payment -> Payment Confirmation. Mints the tracking token (only its hash is
+// Confirm: Pending Payment -> Payment Confirmed. Mints the tracking token (only its hash is
 // stored), records who verified, and emails the Order ID and tracking link.
 export async function confirmPayment(orderUuid: string) {
   const admin = await requireAdmin();

@@ -13,7 +13,11 @@ type Props = {
   ocrReference: string | null;
   ocrResult: OcrResult;
   duplicates: DuplicateOrder[];
+  showVerdict?: boolean; // false once the order is settled, so a stale "Not matching" is not shown
 };
+
+// The stored key is lowercase ("gotyme"); show the channel's display name. Keys never change.
+const CHANNEL_LABEL: Record<string, string> = { gcash: "GCash", landbank: "Landbank", gotyme: "GoTyme", maribank: "MariBank" };
 
 const VERDICT: Record<OcrResult, { label: string; tone: string }> = {
   match: { label: "Reading matches", tone: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" },
@@ -55,7 +59,7 @@ function Compare({ label, check, left, right, mono }: { label: string; check: Fi
 
 // Everything finance compares, in one box beside the receipt: what the buyer owes and typed, what the buyer's
 // phone read from the receipt, and whether they agree. The reading is a hint; the decision stays with finance.
-export function OcrPanel({ totalCentavos, typedReference, channel, ocrAmount, ocrReference, ocrResult, duplicates }: Props) {
+export function OcrPanel({ totalCentavos, typedReference, channel, ocrAmount, ocrReference, ocrResult, duplicates, showVerdict = true }: Props) {
   const amountCentavos = ocrAmount ? parseCentavos(ocrAmount) : null;
   const checks = fieldChecks({ amountCentavos, reference: ocrReference }, { totalCentavos, typedReference });
   const verdict = VERDICT[ocrResult];
@@ -66,7 +70,7 @@ export function OcrPanel({ totalCentavos, typedReference, channel, ocrAmount, oc
         <h2 id="check-heading" className="text-base font-semibold">
           Check against the receipt
         </h2>
-        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${verdict.tone}`}>{verdict.label}</span>
+        {showVerdict && <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${verdict.tone}`}>{verdict.label}</span>}
       </div>
 
       {duplicates.length > 0 && (
@@ -91,7 +95,7 @@ export function OcrPanel({ totalCentavos, typedReference, channel, ocrAmount, oc
         <Compare label="Reference" mono check={checks.reference} left={{ caption: "Typed by the buyer", value: typedReference }} right={{ caption: "Receipt reads", value: ocrReference ?? "-" }} />
         <div className="flex items-baseline justify-between gap-3 py-3">
           <dt className="text-sm font-semibold">Paid via</dt>
-          <dd className="text-sm">{channel}</dd>
+          <dd className="text-sm">{CHANNEL_LABEL[channel] ?? channel}</dd>
         </div>
       </dl>
       <p className="text-xs text-zinc-500 dark:text-zinc-400">The buyer&apos;s phone read this receipt. Treat it as a hint and compare it yourself before confirming.</p>

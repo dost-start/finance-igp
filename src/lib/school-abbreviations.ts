@@ -136,3 +136,10 @@ export function suggestSchoolNames(input: string, generated: Generated | null): 
 export function expandSchoolAbbreviation(input: string): string | null {
   return suggestSchoolNames(input, null)[0] ?? null;
 }
+
+// How admin screens show a buyer's school: the full name when what they typed is a known abbreviation
+// ("UP" becomes "University of the Philippines (UP)"), otherwise exactly what they typed.
+export function schoolDisplayName(typed: string): string {
+  const full = expandSchoolAbbreviation(typed);
+  return full ? `${full} (${typed.trim()})` : typed;
+}

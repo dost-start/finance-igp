@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BulkForm } from "@/components/admin/bulk-form";
-import { OcrBadge } from "@/components/admin/ocr-badge";
+import { OcrBadge, showsOcrBadge } from "@/components/admin/ocr-badge";
 import { SelectAll } from "@/components/admin/select-all";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { requireAdmin } from "@/lib/admin";
@@ -75,11 +75,11 @@ function SearchBar({ f, products }: { f: OrderFilters; products: { id: string; n
         <div className="mt-3 lift-card rounded-2xl border border-zinc-200/70 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label htmlFor="f-status" className="text-sm font-medium">
+              <label htmlFor="f-status" className="block text-sm font-medium">
                 Status
               </label>
               <select id="f-status" name="status" defaultValue={f.status ?? ""} className={fieldClass}>
-                <option value="">Any</option>
+                <option value="">Any status</option>
                 {ORDER_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {STATUS_LABEL[s]}
@@ -92,7 +92,7 @@ function SearchBar({ f, products }: { f: OrderFilters; products: { id: string; n
                 Payment
               </label>
               <select id="f-pay" name="pay" defaultValue={f.pay ?? ""} className={fieldClass}>
-                <option value="">Any</option>
+                <option value="">Any payment state</option>
                 {PAYMENT_STATES.map((p) => (
                   <option key={p.key} value={p.key}>
                     {p.label}
@@ -105,7 +105,7 @@ function SearchBar({ f, products }: { f: OrderFilters; products: { id: string; n
                 Product
               </label>
               <select id="f-product" name="product" defaultValue={f.product ?? ""} className={fieldClass}>
-                <option value="">Any</option>
+                <option value="">Any product</option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -118,7 +118,7 @@ function SearchBar({ f, products }: { f: OrderFilters; products: { id: string; n
                 Receipt reading
               </label>
               <select id="f-ocr" name="ocr" defaultValue={f.ocr ?? ""} className={fieldClass}>
-                <option value="">Any</option>
+                <option value="">Any receipt reading</option>
                 {OCR_FILTERS.map((o) => (
                   <option key={o.key} value={o.key}>
                     {o.label}
@@ -147,11 +147,10 @@ function SearchBar({ f, products }: { f: OrderFilters; products: { id: string; n
   );
 }
 
-// The receipt signals that matter for a row. A waiting order always shows what the receipt reading said;
-// other orders only show a problem. "Reused reference" is shown wherever it is true.
+// The receipt signals that matter for a row. Only an order still waiting for review shows what the receipt
+// reading said; settled orders drop it (the stored reading is kept). "Reused reference" is shown wherever it is true.
 function Flags({ r }: { r: OrderRow }) {
-  const waiting = r.status === "pending_payment";
-  const showOcr = r.ocrResult !== null && (waiting || r.ocrResult === "mismatch" || r.ocrResult === "unreadable");
+  const showOcr = r.ocrResult !== null && showsOcrBadge(r.status);
   if (!showOcr && !r.duplicate) return null;
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -161,20 +160,27 @@ function Flags({ r }: { r: OrderRow }) {
   );
 }
 
+// Why a row's box is greyed out. The bulk control skips the review steps (confirm/reject happen one at a time on
+// the order's page), so only orders that have a general next status can be ticked.
+function lockedReason(status: OrderRow["status"]): string {
+  if (status === "order_received" || status === "pending_payment" || status === "payment_rejected") return "Payments are confirmed or rejected one at a time, on the order's page";
+  return `No further status to move to from ${STATUS_LABEL[status]}`;
+}
+
 function Table({ rows }: { rows: OrderRow[] }) {
   return (
     <div className="overflow-x-auto lift-card rounded-2xl border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <table className="w-full min-w-[44rem] text-left text-sm">
+      <table className="w-full text-left text-sm sm:min-w-[44rem]">
         <thead className="bg-zinc-50 text-xs text-zinc-500 uppercase dark:bg-zinc-900 dark:text-zinc-400">
           <tr>
             <th className="w-10 px-3 py-2.5">
               <SelectAll />
             </th>
             <th className="px-3 py-2.5 font-medium">Order ID</th>
-            <th className="px-3 py-2.5 font-medium">Buyer</th>
+            <th className="hidden px-3 py-2.5 font-medium sm:table-cell">Buyer</th>
             <th className="px-3 py-2.5 text-right font-medium">Total</th>
             <th className="px-3 py-2.5 font-medium">Status</th>
-            <th className="px-3 py-2.5 font-medium">Submitted</th>
+            <th className="hidden px-3 py-2.5 font-medium sm:table-cell">Submitted</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -184,21 +190,24 @@ function Table({ rows }: { rows: OrderRow[] }) {
             return (
               <tr key={r.id} className={urgent ? "bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-950/30 dark:hover:bg-amber-950/50" : "hover:bg-zinc-50 dark:hover:bg-zinc-900"}>
                 <td className={`border-l-4 px-3 py-3 align-top ${urgent ? "border-amber-400" : "border-transparent"}`}>
-                  <input type="checkbox" name="ids" value={r.id} disabled={!movable} aria-label={`Select ${r.orderId}`} className="size-4" />
+                  <input type="checkbox" name="ids" value={r.id} disabled={!movable} aria-label={movable ? `Select ${r.orderId}` : `${r.orderId}: ${lockedReason(r.status)}`} title={movable ? undefined : lockedReason(r.status)} className="size-4 disabled:cursor-not-allowed" />
                 </td>
                 <td className="px-3 py-3 align-top font-mono">
                   <Link href={`/admin/orders/${r.id}`} className="underline underline-offset-4">
                     {r.orderId}
                   </Link>
                   {urgent && <span className="ml-2 whitespace-nowrap font-sans text-xs font-semibold text-amber-900 dark:text-amber-200">Check first</span>}
+                  {/* Below sm the Buyer and Submitted columns are hidden, so the name rides under the ID. */}
+                  <span className="mt-0.5 block break-words font-sans text-xs text-zinc-600 sm:hidden dark:text-zinc-400">{r.buyer}</span>
                 </td>
-                <td className="px-3 py-3 align-top">{r.buyer}</td>
+                <td className="hidden px-3 py-3 align-top sm:table-cell">{r.buyer}</td>
                 <td className="px-3 py-3 text-right align-top tabular-nums">{formatPeso(r.total)}</td>
                 <td className="px-3 py-3 align-top">
                   <StatusBadge status={r.status} />
                   <Flags r={r} />
+                  <span className="mt-1 block text-xs text-zinc-600 sm:hidden dark:text-zinc-400">{formatManilaShort(r.when)}</span>
                 </td>
-                <td className="whitespace-nowrap px-3 py-3 align-top text-[13px] text-zinc-600 dark:text-zinc-400">{formatManilaShort(r.when)}</td>
+                <td className="hidden whitespace-nowrap px-3 py-3 align-top text-[13px] text-zinc-600 sm:table-cell dark:text-zinc-400">{formatManilaShort(r.when)}</td>
               </tr>
             );
           })}
