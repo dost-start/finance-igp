@@ -11,6 +11,26 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.1.0",
+    date: "2026-12-18",
+    title: "Written delivery address, sticker pack, Data tab and reliable emails",
+    changes: [
+      { kind: "added", text: "Checkout asks for a written delivery address instead of a Google Maps link: Region, Province, City or Municipality and Barangay from the government's official list (PSGC), then street, postal code and a landmark. The barangay box narrows the list as you type, and the email step shows the address exactly as the courier will see it." },
+      { kind: "added", text: "Checkout asks for the buyer's year level (1st to 4th year, graduate studies, alumni, or non-DOST scholar). It shows on the order page, the Shop audit tab and both CSV downloads." },
+      { kind: "added", text: "A Shop audit tab in the admin: paid orders only, read-only, in the 10 agreed columns, oldest first, with filters and its own CSV download." },
+      { kind: "added", text: "A Data tab in the admin: paid orders counted per product, region and year level, by month, by week of the month or for any date range, with an orders-per-day chart and a table." },
+      { kind: "added", text: "A Mix & Match Sticker Pack: buyers pick any 5 of the 16 sticker designs. The picks show in the emails, the order page and the CSVs. It is switched off until finance sets its price in Products." },
+      { kind: "added", text: "Adding something to the cart now shows a clear pop-up, including when an item has reached its limit or the cart is full." },
+      { kind: "added", text: "Every buyer email is saved together with the status change that sends it, and one that fails is tried again automatically each morning. The Email log has a Try again button, and an order page can resend the Payment Confirmed email with a new tracking link." },
+      { kind: "changed", text: "The shop opens straight on the home page (old /shop links still work). The countdown page moved to /launch." },
+      { kind: "changed", text: "Contact numbers must be Philippine mobile numbers, saved in one format (639XXXXXXXXX). The Order ID's region now comes from the delivery address, not the university." },
+      { kind: "changed", text: "The shop uses the light theme unless someone picks dark, and the browser tab shows the START mark with the title START: Collections." },
+      { kind: "removed", text: "The reserved puzzle space on the landing page: the puzzle feature has been dropped." },
+      { kind: "security", text: "Rate limits on checkout, receipt upload and tracking can no longer be dodged by faking an address, and they now count each try before checking it." },
+      { kind: "security", text: "A full content security policy limits what the pages can load, emails link only to the shop's own addresses, and the site is on the latest Next.js with no known vulnerabilities in what ships." },
+    ],
+  },
+  {
     version: "1.0.0",
     date: "2026-11-11",
     title: "The redesigned shop, payment and admin area",
