@@ -55,4 +55,4 @@ About 20 minutes. Production site: https://start-shop-six.vercel.app. Use a real
 
 ## What this demo does not cover
 
-Real catalog, photos and receipts (pending from finance), the puzzle (own PRD), and the Axiom stress test on Nov 7.
+Real catalog, photos and receipts (pending from finance), and the Axiom stress test on Nov 7.

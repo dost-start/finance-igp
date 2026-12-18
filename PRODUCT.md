@@ -23,7 +23,6 @@ Launch day is a countdown on the landing page, then the store opens. Pages run o
 ## Capabilities and Constraints
 - Routes: landing, shop, product pages, cart, checkout, pay, order tracking, privacy notice; admin (orders, products, audit, emails, system, help, changelog).
 - Light and dark colour schemes follow the system setting.
-- A reserved slot for a separate puzzle exists on the landing page and must stay empty when no address is set.
 - Visual refinement must not change behavior, copy meaning, routes or data.
 
 ## Brand Commitments
