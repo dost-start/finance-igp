@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
 import { formatAddress } from "@/lib/address";
@@ -163,7 +164,7 @@ async function ShopAudit({ searchParams }: { searchParams: PageProps<"/admin/sho
 export default function ShopAuditPage({ searchParams }: PageProps<"/admin/shop-audit">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading paid orders…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading paid orders" />}>
         <ShopAudit searchParams={searchParams} />
       </Suspense>
     </main>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
 import { dataQuery, dataRange, parseDataFilters, type Bar, type DataFilters, type DataSummary } from "@/lib/data-tab";
@@ -225,7 +226,7 @@ async function Data({ searchParams }: { searchParams: PageProps<"/admin/data">["
 export default function DataPage({ searchParams }: PageProps<"/admin/data">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading the numbers…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading the numbers" />}>
         <Data searchParams={searchParams} />
       </Suspense>
     </main>

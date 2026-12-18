@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { requireAdmin } from "@/lib/admin";
 import { CURRENT_VERSION, RELEASES, formatReleaseDate, groupChanges } from "@/lib/changelog";
 
@@ -41,7 +42,7 @@ async function Notes() {
 export default function ChangelogPage() {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading release notes…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading release notes" />}>
         <Notes />
       </Suspense>
     </main>

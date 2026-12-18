@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { LaunchCard } from "@/components/admin/launch-card";
 import { StoreSwitch } from "@/components/admin/store-switch";
 import { requireAdmin } from "@/lib/admin";
@@ -47,7 +48,7 @@ async function Settings({ searchParams }: { searchParams: PageProps<"/admin/sett
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading settings…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading settings" />}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </main>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { requireAdmin } from "@/lib/admin";
 import { GUIDE } from "@/lib/guide";
 
@@ -49,7 +50,7 @@ async function Help() {
 export default function HelpPage() {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-600 dark:text-zinc-400">Loading the guide…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading the guide" />}>
         <Help />
       </Suspense>
     </main>

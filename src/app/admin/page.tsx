@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { Suspense } from "react";
 import { BulkForm } from "@/components/admin/bulk-form";
 import { OcrBadge, showsOcrBadge } from "@/components/admin/ocr-badge";
@@ -345,7 +346,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin">["sea
 export default function AdminHome({ searchParams }: PageProps<"/admin">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading orders…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading orders" />}>
         <Orders searchParams={searchParams} />
       </Suspense>
     </main>
