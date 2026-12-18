@@ -12,7 +12,7 @@ describe("status rules", () => {
     expect(canTransition("pending_payment", "in_production")).toBe(false);
     expect(canTransition("in_production", "payment_confirmation")).toBe(false); // never backwards
   });
-  it("only reaches Payment Confirmation from Pending Payment", () => {
+  it("only reaches Payment Confirmed from Pending Payment", () => {
     for (const s of ORDER_STATUSES) expect(canTransition(s, "payment_confirmation")).toBe(s === "pending_payment");
   });
   it("allows Canceled only after payment was confirmed, then the refund steps", () => {

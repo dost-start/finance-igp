@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { CorrectionForm } from "@/components/admin/correction-form";
+import { showsOcrBadge } from "@/components/admin/ocr-badge";
 import { OcrPanel } from "@/components/admin/ocr-panel";
 import { ReceiptViewer } from "@/components/admin/receipt-viewer";
 import { ReviewActions } from "@/components/admin/review-actions";
@@ -18,6 +19,7 @@ import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
 import { templateLabel } from "@/lib/email/log";
 import { outboxStateLabel } from "@/lib/email/outbox-policy";
+import { schoolDisplayName } from "@/lib/school-abbreviations";
 import { PAID_STATUSES } from "@/lib/shop-audit";
 import { formatManilaShort } from "@/lib/email/templates";
 import { formatPeso } from "@/lib/money";
@@ -155,7 +157,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
               <Fact label="Name">{order.buyerName}</Fact>
               <Fact label="Email">{order.email}</Fact>
               <Fact label="Contact number">{formatPhone(order.contactNumber)}</Fact>
-              <Fact label="Name of University/College">{order.university}</Fact>
+              <Fact label="Name of University/College">{schoolDisplayName(order.university)}</Fact>
               <Fact label="University/College Address">{order.universityAddress}</Fact>
               <Fact label="Year level">{yearLevelLabel(order.yearLevel) || "Not asked (older order)"}</Fact>
               <Fact label="Home address">
@@ -184,6 +186,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
               ocrReference={proof.ocrReference}
               ocrResult={proof.ocrResult}
               duplicates={duplicates}
+              showVerdict={showsOcrBadge(order.status)}
             />
           )}
 

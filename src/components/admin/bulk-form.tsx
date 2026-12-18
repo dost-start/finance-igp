@@ -91,7 +91,7 @@ export function BulkForm({ children }: { children: ReactNode }) {
             </>
           )}
         </div>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Payments are confirmed or rejected one at a time, on each order&apos;s page. Orders that can&apos;t make the move are skipped and listed here.</p>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Payments are confirmed or rejected one at a time, on each order&apos;s page. Greyed-out boxes are orders with no status to move to here. Orders that can&apos;t make the move are skipped and listed here.</p>
       </div>
     </form>
   );

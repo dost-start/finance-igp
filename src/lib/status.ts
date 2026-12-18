@@ -5,7 +5,7 @@ import type { OrderStatus } from "@/db/schema";
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   order_received: "Order Received",
   pending_payment: "Pending Payment",
-  payment_confirmation: "Payment Confirmation",
+  payment_confirmation: "Payment Confirmed",
   in_production: "In Production",
   out_for_shipping: "Out for Shipping",
   received_successfully: "Received Successfully",
@@ -35,7 +35,7 @@ export const canTransition = (from: OrderStatus, to: OrderStatus): boolean => NE
 const REVIEW_ONLY: readonly OrderStatus[] = ["order_received", "pending_payment", "payment_confirmation", "payment_rejected"];
 export const generalNextStatuses = (from: OrderStatus): readonly OrderStatus[] => NEXT[from].filter((s) => !REVIEW_ONLY.includes(s));
 
-// Buyers see statuses from Payment Confirmation onward; Order Received and Pending Payment are internal.
+// Buyers see statuses from Payment Confirmed onward; Order Received and Pending Payment are internal.
 export const isBuyerVisible = (s: OrderStatus): boolean => !["order_received", "pending_payment"].includes(s);
 
 // Corrections (PRD FR05.03, FR06.04): fixing a wrong status is allowed and recorded. A correction can
