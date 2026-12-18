@@ -7,10 +7,13 @@ import { useActionState, useEffect, useRef, useState, type CSSProperties, type F
 import { useFormStatus } from "react-dom";
 import { createOrder, type CheckoutState } from "@/app/(store)/checkout/actions";
 import { useCart } from "@/lib/cart-store";
+import { lineId } from "@/lib/cart";
+import { describeSelection } from "@/lib/sticker-pack";
 import { formatPeso } from "@/lib/money";
 import { AddressFields } from "@/components/address-fields";
 import { FIELD_NAMES, fieldError, type FieldName } from "@/lib/checkout";
 import { suggestSchoolNames } from "@/lib/school-abbreviations";
+import { YEAR_LEVELS } from "@/lib/year-level";
 
 const inputClass =
   "mt-1.5 h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base outline-none transition hover:border-zinc-400 focus-visible:border-brand-blue focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-blue/25 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-red-600/15 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-500";
@@ -66,11 +69,15 @@ const STEP_TITLES = ["About you", "Delivery", "Email"] as const;
 // The fields of each card. A card's Continue stays put until every one of them passes the same rules the
 // server uses (src/lib/checkout.ts); the server still checks everything again.
 const STEP_FIELDS: Record<number, FieldName[]> = {
-  1: ["name", "university", "universityAddress"],
+  1: ["name", "university", "universityAddress", "yearLevel"],
   2: ["addrRegion", "addrProvince", "addrCity", "addrBarangay", "addrStreet", "addrPostal", "homeLandmark", "contactNumber"],
   3: ["email", "emailConfirm", "consent"],
 };
 const STEP_OF: Record<string, number> = Object.fromEntries(Object.entries(STEP_FIELDS).flatMap(([n, fs]) => fs.map((f) => [f, Number(n)])));
+
+// The element to focus for a field with a problem. The barangay's code sits in a hidden field, so the visible
+// text box (same id) is the one to focus; ids come first in document order there.
+const focusTarget = (name: string) => `[id="${name}"]:not([type=hidden]), [name="${name}"]:not([type=hidden])`;
 
 const isField = (n: string): n is FieldName => (FIELD_NAMES as readonly string[]).includes(n);
 
@@ -100,7 +107,8 @@ function courierLine(form: HTMLFormElement): string {
   };
   const value = (id: string) => (form.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "").trim();
   const province = text("addrProvince");
-  return [value("addrStreet"), text("addrBarangay"), text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion"), value("addrPostal")].filter(Boolean).join(", ");
+  const barangay = form.querySelector<HTMLInputElement>("input#addrBarangay")?.dataset.picked ?? "";
+  return [value("addrStreet"), barangay, text("addrCity"), province === "Cities not in a province" ? "" : province, text("addrRegion"), value("addrPostal")].filter(Boolean).join(", ");
 }
 
 const backBtn =
@@ -346,7 +354,7 @@ export function CheckoutForm() {
         if (n !== step) goTo(n);
         setStepErrors(problems);
         setEdited({});
-        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus());
+        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(focusTarget(Object.keys(problems)[0]))?.focus());
         return;
       }
     }
@@ -355,7 +363,7 @@ export function CheckoutForm() {
   // One checkout page load keeps one key, so a double tap can never create two orders.
   const submit = (fd: FormData) => {
     fd.set("idempotencyKey", (keyRef.current ??= crypto.randomUUID()));
-    fd.set("items", JSON.stringify(items.map((i) => ({ productId: i.productId, size: i.size, quantity: i.quantity }))));
+    fd.set("items", JSON.stringify(items.map((i) => ({ productId: i.productId, size: i.size, quantity: i.quantity, ...(i.selection?.length ? { selection: i.selection } : {}) }))));
     return formAction(fd);
   };
 
@@ -379,7 +387,7 @@ export function CheckoutForm() {
     if (Object.keys(problems).length) {
       setStepErrors(problems);
       setEdited({});
-      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus());
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(focusTarget(Object.keys(problems)[0]))?.focus());
       return;
     }
     if (step === 2) setCourier(courierLine(formRef.current!));
@@ -473,6 +481,23 @@ export function CheckoutForm() {
           <UniversityInput initial={val("university")} error={err("university")} />
           <Field id="universityAddress" label="University/College Address" error={err("universityAddress")}>
             <input id="universityAddress" name="universityAddress" placeholder="Street, city, province" defaultValue={val("universityAddress")} className={inputClass} {...aria("universityAddress")} />
+          </Field>
+          <Field id="yearLevel" label="Year level" error={err("yearLevel")}>
+            <div className="relative">
+              <select id="yearLevel" name="yearLevel" defaultValue={val("yearLevel")} className={`${inputClass} appearance-none pr-11`} {...aria("yearLevel")}>
+                <option value="" disabled>
+                  Choose your year level
+                </option>
+                {YEAR_LEVELS.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <svg viewBox="0 0 20 20" className="pointer-events-none absolute right-4 top-1/2 mt-0.5 size-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m5 7.5 5 5 5-5" />
+              </svg>
+            </div>
           </Field>
         </Section>
 
@@ -581,13 +606,14 @@ export function CheckoutForm() {
         <h2 className="text-lg font-bold">Order summary</h2>
         <ul className="mt-4 divide-y divide-zinc-200 dark:divide-white/10 text-sm">
           {items.map((i) => (
-            <li key={`${i.productId}:${i.size}`} className="flex gap-3 py-3 first:pt-0">
+            <li key={lineId(i)} className="flex gap-3 py-3 first:pt-0">
               <Image src={i.image ?? "/products/jacket.svg"} alt="" width={56} height={56} unoptimized className="size-14 shrink-0 rounded-xl bg-product-backdrop object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{i.name}</p>
                 <p className="mt-0.5 text-zinc-500 dark:text-zinc-400">
-                  Size {i.size} · {i.quantity} × {formatPeso(i.unitPriceCentavos)}
+                  {i.selection?.length ? "Pack" : `Size ${i.size}`} · {i.quantity} × {formatPeso(i.unitPriceCentavos)}
                 </p>
+                {i.selection?.length ? <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Stickers: {describeSelection(i.selection)}</p> : null}
               </div>
               <p className="shrink-0 font-semibold tabular-nums">{formatPeso(i.unitPriceCentavos * i.quantity)}</p>
             </li>

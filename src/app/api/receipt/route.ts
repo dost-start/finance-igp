@@ -1,15 +1,13 @@
-import { formatAddress } from "@/lib/address";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { renderEmail1, ticketFormUrl } from "@/lib/email/templates";
-import { sendOrderEmail } from "@/lib/email/send";
+import { EMAIL_1, deliverOutbox, queueEmail } from "@/lib/email/outbox";
 import { judgeOcr, readingFromFields } from "@/lib/ocr/judge";
 import { amountField } from "@/lib/ocr/parse";
 import { CHANNEL_KEY, IMAGE_EXTENSION, MAX_RECEIPT_BYTES, checkReceipt, ocrFieldsSchema, referenceSchema } from "@/lib/receipt";
 import { getFileStore } from "@/lib/storage";
-import { UPLOAD_MAX, UPLOAD_WINDOW_SECONDS, isBlocked, recordHit, uploadKey } from "@/lib/rate-limit";
+import { UPLOAD_MAX, UPLOAD_WINDOW_SECONDS, countAndCheck, uploadKey } from "@/lib/rate-limit";
 import { isStoreLocked } from "@/lib/store";
 import { dbLimitStore } from "@/lib/track";
 import { visitorAddress } from "@/lib/visitor";
@@ -38,9 +36,7 @@ export async function POST(request: Request) {
 
   // One connection cannot hammer the upload route (see UPLOAD_MAX). Every attempt counts, good or bad.
   const rule = [{ key: uploadKey(visitorAddress(request.headers)), max: UPLOAD_MAX }];
-  const counter = dbLimitStore();
-  if (await isBlocked(counter, rule, UPLOAD_WINDOW_SECONDS)) return reply(429, { error: "too_many", message: "There have been many uploads from this connection in a short time. Please wait a few minutes and try again." });
-  await recordHit(counter, rule, UPLOAD_WINDOW_SECONDS).catch(() => undefined);
+  if (await countAndCheck(dbLimitStore(), rule, UPLOAD_WINDOW_SECONDS)) return reply(429, { error: "too_many", message: "There have been many uploads from this connection in a short time. Please wait a few minutes and try again." });
 
   let form: FormData;
   try {
@@ -92,13 +88,14 @@ export async function POST(request: Request) {
     return reply(502, { error: "storage_unavailable", message: "We could not store your receipt. Your order is saved, so please try again." });
   }
 
+  let outboxId: string | null = null;
   try {
     // The reading comes from the buyer's phone, so it is only a hint for finance. Bad or missing
     // values simply mean "not checked"; they never block the submit. The verdict is worked out here
     // from the order's real total and the typed reference, never taken from the browser.
     const reading = ocr.success ? readingFromFields(ocr.data.status ?? null, ocr.data.amount ?? null, ocr.data.reference ?? null) : null;
     const ocrResult = reading ? judgeOcr(reading, { totalCentavos: order.totalCentavos, typedReference: reference.data }) : "not_checked";
-    await db.transaction(async (tx) => {
+    outboxId = await db.transaction(async (tx) => {
       await tx.insert(schema.paymentProofs).values({
         orderUuid: order.id,
         channel: channel.key,
@@ -115,34 +112,23 @@ export async function POST(request: Request) {
         .returning({ id: schema.orders.id });
       if (moved.length === 0) throw new Error("already moved");
       await tx.insert(schema.statusEvents).values({ orderUuid: order.id, status: "pending_payment" });
+      return queueEmail(tx, { orderUuid: order.id, template: EMAIL_1 });
     });
   } catch (e) {
+    // The file is already in Drive but no proof points to it: remove it so receipts never pile up
+    // unseen. A failed clean-up is only logged; the buyer's answer does not depend on it.
+    const store = getFileStore();
+    if (store.remove) await store.remove(fileId).catch(() => console.error("could not remove an orphaned receipt file"));
     // A second tap racing the first: the proof already exists, so treat it as submitted.
     if (typeof e === "object" && e && "code" in e && (e as { code?: string }).code === "23505") return reply(200, { ok: true, already: true });
     console.error("saving payment proof failed");
     return reply(500, { error: "server", message: "Something went wrong. Please try again." });
   }
 
-  // Email 1 goes out after the response, so a slow mail server never holds up the buyer.
-  after(async () => {
-    const items = await db
-      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity })
-      .from(schema.orderItems)
-      .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
-      .where(eq(schema.orderItems.orderUuid, order.id));
-    const content = renderEmail1(
-      {
-        buyerName: order.buyerName,
-        items,
-        totalCentavos: order.totalCentavos,
-        universityAddress: order.universityAddress,
-        homeAddress: formatAddress(order),
-        homeLandmark: order.homeLandmark,
-      },
-      ticketFormUrl(),
-    );
-    await sendOrderEmail({ orderUuid: order.id, template: "1-order-received", to: order.email, content });
-  });
+  // Email 1 was queued with the proof and goes out after the response, so a slow mail server never
+  // holds up the buyer. If it fails, the outbox tries again later.
+  const queued = outboxId;
+  if (queued) after(() => deliverOutbox(queued).then(() => undefined));
 
   return reply(200, { ok: true });
 }

@@ -1,7 +1,7 @@
 // Brings an already-seeded database in line with the START merch designs in src/db/seed-data.ts.
 // `npm run db:seed` never overwrites rows (so finance's edits survive), which means products that are
 // already live need this one-off step: new designs are added, existing products get their new name,
-// photos, design label and shop order, and the old placeholders without a design are switched off.
+// photos, design label, product code and shop order, and the old placeholders without a design are switched off.
 // Prices, sizes and the on/off switch of existing products are left exactly as finance set them.
 //
 // Dry run (default, writes nothing):  npx tsx --env-file=.env.local scripts/sync-merch.mts
@@ -39,7 +39,7 @@ async function main() {
       if (bySlug.has(p.slug)) {
         await tx
           .update(products)
-          .set({ name: p.name, productType: p.productType, designVariant: p.designVariant, images: p.images, sortOrder: i })
+          .set({ name: p.name, code: p.code ?? null, productType: p.productType, designVariant: p.designVariant, images: p.images, sortOrder: i })
           .where(eq(products.slug, p.slug));
       } else {
         await tx.insert(products).values({ ...p, sortOrder: i });

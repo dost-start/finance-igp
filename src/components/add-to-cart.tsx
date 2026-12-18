@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MAX_QTY } from "@/lib/cart";
 import { useCart } from "@/lib/cart-store";
+import { CartToast, toastFor, type CartToastData } from "./cart-toast";
 import type { ProductSize } from "@/db/schema";
 
 type Props = {
@@ -16,17 +16,20 @@ export function AddToCart({ product }: Props) {
   const firstAvailable = product.sizes.find((s) => s.available)?.size ?? null;
   const [size, setSize] = useState<string | null>(product.sizes.length === 1 ? firstAvailable : null);
   const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
+  const [toast, setToast] = useState<CartToastData | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toastId = useRef(0);
   const [error, setError] = useState("");
   const single = product.sizes.length === 1;
 
   function onAdd() {
+    if (busy) return;
     if (!size) {
       setError("Choose a size first.");
       return;
     }
     setError("");
-    add({
+    const { outcome, addedQuantity } = add({
       productId: product.id,
       slug: product.slug,
       name: product.name,
@@ -35,7 +38,11 @@ export function AddToCart({ product }: Props) {
       unitPriceCentavos: product.priceCentavos,
       image: product.image,
     });
-    setAdded(true);
+    const detail = single ? `Qty ${addedQuantity || qty}` : `Size ${size} · Qty ${addedQuantity || qty}`;
+    setToast({ id: ++toastId.current, ...toastFor(outcome, addedQuantity, { name: product.name, detail, image: product.image, max: MAX_QTY }) });
+    // A short pause stops a double tap from adding twice by accident.
+    setBusy(true);
+    window.setTimeout(() => setBusy(false), 600);
   }
 
   return (
@@ -67,7 +74,6 @@ export function AddToCart({ product }: Props) {
                     onChange={() => {
                       setSize(s.size);
                       setError("");
-                      setAdded(false);
                     }}
                     className="sr-only"
                   />
@@ -96,7 +102,6 @@ export function AddToCart({ product }: Props) {
             onChange={(e) => {
               const n = Number(e.target.value.replace(/\D/g, ""));
               setQty(Math.min(MAX_QTY, Math.max(1, n || 1)));
-              setAdded(false);
             }}
             className="w-10 bg-transparent text-center text-sm font-semibold tabular-nums outline-none"
           />
@@ -111,6 +116,7 @@ export function AddToCart({ product }: Props) {
           type="button"
           onClick={onAdd}
           disabled={!firstAvailable}
+          aria-disabled={busy || undefined}
           className="flex h-13 w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-6 text-base font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-zinc-950/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:shadow-none dark:bg-brand-yellow dark:text-zinc-950 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-400"
         >
           {firstAvailable && (
@@ -120,18 +126,11 @@ export function AddToCart({ product }: Props) {
           )}
           {firstAvailable ? "Add to cart" : "Sold out"}
         </button>
-        <p role="status" className="mt-2 min-h-5 text-sm">
+        <p role="alert" className="mt-2 min-h-5 text-sm">
           {error ? <span className="text-red-700 dark:text-red-400">{error}</span> : null}
-          {added && !error ? (
-            <span className="text-emerald-800 dark:text-emerald-400">
-              Added to your cart.{" "}
-              <Link href="/cart" className="font-medium underline underline-offset-4">
-                View cart
-              </Link>
-            </span>
-          ) : null}
         </p>
       </div>
+      <CartToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

@@ -1,4 +1,8 @@
 import { formatPeso } from "../money";
+import { describeItem } from "../sticker-pack";
+
+// One ordered item as the emails show it. A sticker pack carries its picked codes in place of a size.
+export type EmailItem = { name: string; size: string; quantity: number; selection?: string[] | null };
 
 // Wording from docs/email-templates.md (v2). All emails are no-reply, and Email 1 never
 // contains the Order ID: buyers get it only after finance verifies the payment.
@@ -18,7 +22,7 @@ function footer(ticketUrl: string | null): string {
 
 export type Email1Data = {
   buyerName: string;
-  items: { name: string; size: string; quantity: number }[];
+  items: EmailItem[];
   totalCentavos: number;
   universityAddress: string;
   homeAddress: string; // the written address, or the Maps link on older orders (src/lib/address.ts)
@@ -26,7 +30,7 @@ export type Email1Data = {
 };
 
 export function renderEmail1(d: Email1Data, ticketUrl: string | null): EmailContent {
-  const lines = d.items.map((i) => `- ${i.quantity} x ${i.name} (Size: ${i.size})`).join("\n");
+  const lines = d.items.map((i) => `- ${describeItem(i)}`).join("\n");
   const text = [
     `Hello ${d.buyerName},`,
     "",
@@ -57,13 +61,13 @@ export type Email2Data = {
   orderId: string;
   trackingUrl: string;
   contactLast4: string;
-  items: { name: string; size: string; quantity: number }[];
+  items: EmailItem[];
   totalCentavos: number;
 };
 
 // Email 2: sent when finance confirms the payment. This is the first time the buyer sees the Order ID.
 export function renderEmail2(d: Email2Data, ticketUrl: string | null): EmailContent {
-  const lines = d.items.map((i) => `- ${i.quantity} x ${i.name} (Size: ${i.size})`).join("\n");
+  const lines = d.items.map((i) => `- ${describeItem(i)}`).join("\n");
   const text = [
     `Hello ${d.buyerName},`,
     "",
@@ -156,6 +160,15 @@ export function renderEmail9(d: { buyerName: string; reason: RejectReason; deadl
 export const STATUS_EMAIL_STATUSES = ["in_production", "out_for_shipping", "received_successfully", "canceled", "refund_in_process", "refund_successful"] as const;
 export type StatusEmailStatus = (typeof STATUS_EMAIL_STATUSES)[number];
 export const isStatusEmailStatus = (s: string): s is StatusEmailStatus => (STATUS_EMAIL_STATUSES as readonly string[]).includes(s);
+// The template each status email uses, so a status change can queue it before it is rendered.
+export const STATUS_TEMPLATE: Record<StatusEmailStatus, string> = {
+  in_production: "3-in-production",
+  out_for_shipping: "4-out-for-shipping",
+  received_successfully: "5-order-delivered",
+  canceled: "6-canceled",
+  refund_in_process: "7-refund-in-process",
+  refund_successful: "8-refund-successful",
+};
 
 export type StatusEmailData = {
   buyerName: string;

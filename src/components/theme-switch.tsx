@@ -9,14 +9,16 @@ const CHOICES: { value: Choice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-// The saved choice lives in localStorage ("theme": light, dark, or missing for System). Reading it through
-// useSyncExternalStore keeps the server render and the first client render identical (both say System).
+// The saved choice lives in localStorage ("theme": light, dark or system). Nothing saved means Light, the shop's
+// default since Dec 2026. Reading it through useSyncExternalStore keeps the server render and the first client
+// render identical (both say Light).
+const DEFAULT_CHOICE: Choice = "light";
 function read(): Choice {
   try {
     const t = localStorage.getItem("theme");
-    return t === "light" || t === "dark" ? t : "system";
+    return t === "light" || t === "dark" || t === "system" ? t : DEFAULT_CHOICE;
   } catch {
-    return "system";
+    return DEFAULT_CHOICE;
   }
 }
 function subscribe(onChange: () => void) {
@@ -61,7 +63,7 @@ function applyAnimated(choice: Choice, from: { x: number; y: number }) {
 
 // The saved choice, the follow-the-device behaviour and the pick action, shared by the button group and the menu.
 function useTheme(animate = true) {
-  const choice = useSyncExternalStore(subscribe, read, () => "system" as Choice);
+  const choice = useSyncExternalStore(subscribe, read, () => DEFAULT_CHOICE);
 
   // While on System, follow the device when it switches (for example at sunset).
   useEffect(() => {
@@ -75,8 +77,7 @@ function useTheme(animate = true) {
 
   const pick = (value: Choice, from: { x: number; y: number }) => {
     try {
-      if (value === "system") localStorage.removeItem("theme");
-      else localStorage.setItem("theme", value);
+      localStorage.setItem("theme", value);
     } catch {
       /* private mode: the choice lasts until the page closes */
     }
@@ -109,7 +110,7 @@ export function ThemeMenu({ icon }: { icon: React.ReactNode }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  const current = CHOICES.find((c) => c.value === choice)?.label ?? "System";
+  const current = CHOICES.find((c) => c.value === choice)?.label ?? "Light";
 
   return (
     <div ref={wrap}>

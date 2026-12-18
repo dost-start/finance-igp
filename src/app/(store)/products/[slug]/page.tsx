@@ -6,7 +6,9 @@ import { AddToCart } from "@/components/add-to-cart";
 import { ProductCard } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
 import { ShelfRow } from "@/components/shelf-row";
-import { getActiveProducts, getProductBySlug } from "@/lib/catalog";
+import { StickerPackPicker } from "@/components/sticker-pack-picker";
+import { getActiveProducts, getProductBySlug, getStickerDesigns } from "@/lib/catalog";
+import { STICKER_PACK_TYPE } from "@/lib/sticker-pack";
 import { formatPeso } from "@/lib/money";
 import { isCutout, shelfOf } from "@/lib/shelves";
 
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
 // product addresses never get here: src/proxy.ts answers 404.
 async function ProductContent({ params }: { params: PageProps<"/products/[slug]">["params"] }) {
   const { slug } = await params;
-  const [product, all] = await Promise.all([getProductBySlug(slug), getActiveProducts()]);
+  const [product, all, designs] = await Promise.all([getProductBySlug(slug), getActiveProducts(), getStickerDesigns()]);
   if (!product) notFound();
 
   const images = product.images.length ? product.images : [{ url: "/products/jacket.svg", kind: "flat" as const }];
@@ -57,16 +59,23 @@ async function ProductContent({ params }: { params: PageProps<"/products/[slug]"
           <p className="mt-3 text-2xl font-bold tabular-nums">{formatPeso(product.priceCentavos)}</p>
 
           <div className="mt-6 border-t border-zinc-200 pt-6 dark:border-zinc-800">
-            <AddToCart
-              product={{
-                id: product.id,
-                slug: product.slug,
-                name: product.name,
-                priceCentavos: product.priceCentavos,
-                image: images[0].url,
-                sizes: product.sizes,
-              }}
-            />
+            {product.productType === STICKER_PACK_TYPE ? (
+              <StickerPackPicker
+                product={{ id: product.id, slug: product.slug, name: product.name, priceCentavos: product.priceCentavos, image: images[0].url, size: product.sizes[0]?.size ?? "One size" }}
+                designs={designs}
+              />
+            ) : (
+              <AddToCart
+                product={{
+                  id: product.id,
+                  slug: product.slug,
+                  name: product.name,
+                  priceCentavos: product.priceCentavos,
+                  image: images[0].url,
+                  sizes: product.sizes,
+                }}
+              />
+            )}
           </div>
 
         </div>

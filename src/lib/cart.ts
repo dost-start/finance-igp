@@ -14,30 +14,61 @@ export const cartItemSchema = z.object({
   quantity: z.number().int().min(1).max(MAX_QTY),
   unitPriceCentavos: z.number().int().min(0),
   image: z.string().optional(),
+  // A sticker pack line carries the sticker codes the buyer picked (src/lib/sticker-pack.ts). Two different
+  // mixes stay two lines; the same mix twice is one line with quantity 2.
+  selection: z.array(z.string().min(1).max(10)).max(20).optional(),
 });
 export const cartSchema = z.array(cartItemSchema).max(MAX_LINES);
 export type CartItem = z.infer<typeof cartItemSchema>;
 export type Cart = readonly CartItem[];
 
-const same = (a: { productId: string; size: string }, b: { productId: string; size: string }) =>
-  a.productId === b.productId && a.size === b.size;
+// A cart line is identified by product, size and (for sticker packs) the picked codes.
+export type LineKey = { productId: string; size: string; selection?: readonly string[] };
 
-export function addItem(cart: Cart, item: CartItem): Cart {
+// The order of picks does not matter, so a selection is compared in sorted order.
+export const selectionKey = (selection?: readonly string[]) => (selection && selection.length ? [...selection].sort().join(",") : "");
+
+const same = (a: LineKey, b: LineKey) => a.productId === b.productId && a.size === b.size && selectionKey(a.selection) === selectionKey(b.selection);
+
+export const lineKey = (i: LineKey): LineKey => ({ productId: i.productId, size: i.size, ...(i.selection?.length ? { selection: i.selection } : {}) });
+export const lineId = (i: LineKey) => `${i.productId}|${i.size}|${selectionKey(i.selection)}`;
+
+// What happened when the buyer pressed Add to cart, so the page can tell them the truth:
+// added (new line), merged (more of a line already there), capped (the line hit MAX_QTY, some or none added),
+// full (MAX_LINES reached, nothing added).
+export type AddResult = { cart: Cart; outcome: "added" | "merged" | "capped" | "full"; addedQuantity: number };
+
+export function addItemWithResult(cart: Cart, item: CartItem): AddResult {
+  const want = Math.max(1, Math.floor(item.quantity));
   const existing = cart.find((i) => same(i, item));
   if (existing) {
-    return cart.map((i) => (i === existing ? { ...i, quantity: Math.min(MAX_QTY, i.quantity + item.quantity) } : i));
+    const quantity = Math.min(MAX_QTY, existing.quantity + want);
+    const addedQuantity = quantity - existing.quantity;
+    return {
+      cart: cart.map((i) => (i === existing ? { ...i, quantity } : i)),
+      outcome: addedQuantity < want ? "capped" : "merged",
+      addedQuantity,
+    };
   }
-  if (cart.length >= MAX_LINES) return cart;
-  return [...cart, { ...item, quantity: Math.min(MAX_QTY, Math.max(1, item.quantity)) }];
+  if (cart.length >= MAX_LINES) return { cart, outcome: "full", addedQuantity: 0 };
+  const quantity = Math.min(MAX_QTY, want);
+  const line: CartItem = { ...item, quantity };
+  if (item.selection?.length) line.selection = [...item.selection].sort();
+  else delete line.selection;
+  return { cart: [...cart, line], outcome: quantity < want ? "capped" : "added", addedQuantity: quantity };
 }
 
-export function setQuantity(cart: Cart, key: { productId: string; size: string }, quantity: number): Cart {
+export function addItem(cart: Cart, item: CartItem): Cart {
+  return addItemWithResult(cart, item).cart;
+}
+
+export function setQuantity(cart: Cart, key: LineKey, quantity: number): Cart {
   if (!Number.isFinite(quantity) || quantity < 1) return removeItem(cart, key);
   const q = Math.min(MAX_QTY, Math.floor(quantity));
   return cart.map((i) => (same(i, key) ? { ...i, quantity: q } : i));
 }
 
-export function removeItem(cart: Cart, key: { productId: string; size: string }): Cart {
+export function removeItem(cart: Cart, key: LineKey): Cart {
   return cart.filter((i) => !same(i, key));
 }
 

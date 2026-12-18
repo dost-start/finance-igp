@@ -4,8 +4,8 @@ import { getDb, schema } from "@/db";
 import type { OrderStatus } from "@/db/schema";
 import { writeAudit } from "@/lib/admin";
 import type { Admin } from "@/lib/admin-accounts";
-import { sendOrderEmail } from "@/lib/email/send";
-import { cleanNote, isStatusEmailStatus, renderStatusEmail, ticketFormUrl } from "@/lib/email/templates";
+import { deliverMany, queueEmail } from "@/lib/email/outbox";
+import { STATUS_TEMPLATE, cleanNote, isStatusEmailStatus } from "@/lib/email/templates";
 import { canCorrect, generalNextStatuses } from "@/lib/status";
 import { formatAddress } from "@/lib/address";
 
@@ -24,6 +24,7 @@ export type ChangedOrder = {
   to: OrderStatus;
   note: string | null;
   at: Date;
+  outboxId: string | null; // the status email queued with this change, if the status has one
 };
 
 export type ChangeResult =
@@ -39,16 +40,18 @@ export async function changeStatus(admin: Admin, orderUuid: string, to: OrderSta
   if (!generalNextStatuses(order.status).includes(to)) return { ok: false, reason: "not_allowed", orderId: order.orderId, from: order.status };
 
   const at = new Date();
+  // The buyer's email is queued in the same transaction, so the status and its email are saved together.
   const moved = await db.transaction(async (tx) => {
     const updated = await tx
       .update(schema.orders)
       .set({ status: to })
       .where(and(eq(schema.orders.id, orderUuid), eq(schema.orders.status, order.status)))
       .returning({ id: schema.orders.id });
-    if (updated.length === 0) return false;
+    if (updated.length === 0) return null;
     await tx.insert(schema.statusEvents).values({ orderUuid, status: to, changedBy: admin.id, note });
     await writeAudit(tx, { adminId: admin.id, action: "status.change", orderUuid, before: { status: order.status }, after: { status: to, note } });
-    return true;
+    const outboxId = isStatusEmailStatus(to) ? await queueEmail(tx, { orderUuid, template: STATUS_TEMPLATE[to], params: { status: to, note, at: at.toISOString() }, repeat: true }) : null;
+    return { outboxId };
   });
   // Someone else changed it between the read and the write: report the current state, change nothing.
   if (!moved) return { ok: false, reason: "not_allowed", orderId: order.orderId, from: order.status };
@@ -67,38 +70,15 @@ export async function changeStatus(admin: Admin, orderUuid: string, to: OrderSta
       to,
       note,
       at,
+      outboxId: moved.outboxId,
     },
   };
 }
 
-const EMAIL_CONCURRENCY = 4;
-
-// Sends the status email for each changed order, a few at a time so a bulk update of a hundred
-// orders neither hammers Gmail nor runs for minutes. Every attempt is logged by sendOrderEmail.
+// Sends the queued status email for each changed order. Anything that does not go out stays in the
+// outbox and is tried again later.
 export async function sendStatusEmails(changed: ChangedOrder[]): Promise<void> {
-  const queue = changed.filter((c) => isStatusEmailStatus(c.to));
-  const form = ticketFormUrl();
-  async function worker() {
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      if (!isStatusEmailStatus(next.to)) continue;
-      const { template, content } = renderStatusEmail(
-        next.to,
-        {
-          buyerName: next.buyerName,
-          orderId: next.orderId,
-          totalCentavos: next.totalCentavos,
-          universityAddress: next.universityAddress,
-          homeAddress: next.homeAddress,
-          homeLandmark: next.homeLandmark,
-          note: next.note,
-          at: next.at,
-        },
-        form,
-      );
-      await sendOrderEmail({ orderUuid: next.uuid, template, to: next.email, content });
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(EMAIL_CONCURRENCY, queue.length) }, worker));
+  await deliverMany(changed.flatMap((c) => (c.outboxId ? [c.outboxId] : [])));
 }
 
 export type CorrectionResult = { ok: true } | { ok: false; reason: "missing" | "not_allowed" | "no_reason" };
