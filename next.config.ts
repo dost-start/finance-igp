@@ -1,9 +1,30 @@
 import type { NextConfig } from "next";
 
-// Baseline security headers for every route. A full Content-Security-Policy with nonces is
-// added in Sprint 3 hardening; this partial one already blocks framing and base/form hijacks.
-// When that CSP is written it must allow the receipt reader: worker-src 'self' blob: and
-// script-src 'wasm-unsafe-eval' (tesseract.js runs a WebAssembly engine in a worker from /ocr).
+// Security headers for every route, with a full Content-Security-Policy. It uses no nonces on purpose:
+// a nonce must be new on every request, which forces every page to render on demand, and the bundled
+// Next.js guide (app/guides/content-security-policy.md) says that does not work with the partial
+// prerendering that cacheComponents uses here. So scripts are limited to this site ('self'), with
+// 'unsafe-inline' for Next's own inline boot scripts and the theme script in app/layout.tsx. The
+// receipt reader needs worker-src 'self' blob: and 'wasm-unsafe-eval' (tesseract.js runs a WebAssembly
+// engine in a worker from /ocr). Development also needs 'unsafe-eval' for fast refresh.
+const isDev = process.env.NODE_ENV === "development";
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self' data:",
+  "connect-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+  "media-src 'self' blob:",
+  "frame-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -12,7 +33,7 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   {
     key: "Content-Security-Policy",
-    value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    value: csp,
   },
 ];
 
