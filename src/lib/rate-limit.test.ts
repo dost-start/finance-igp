@@ -9,7 +9,9 @@ function memoryStore(): LimitStore & { counts: Map<string, number> } {
       return counts.get(key) ?? 0;
     },
     async addFailure(key) {
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const n = (counts.get(key) ?? 0) + 1;
+      counts.set(key, n);
+      return n;
     },
   };
 }
@@ -104,5 +106,23 @@ describe("upload limit", () => {
     for (let i = 0; i < UPLOAD_MAX; i++) await recordHit(store, mine);
     expect(await isBlocked(store, mine, UPLOAD_WINDOW_SECONDS)).toBe(true);
     expect(await isBlocked(store, [{ key: uploadKey("198.51.100.4"), max: UPLOAD_MAX }], UPLOAD_WINDOW_SECONDS)).toBe(false);
+  });
+});
+
+describe("countAndCheck", () => {
+  it("lets exactly max requests through, even when they arrive together", async () => {
+    const { countAndCheck } = await import("./rate-limit");
+    const store = memoryStore();
+    const rule = [{ key: "checkout:x", max: 3 }];
+    const results = await Promise.all(Array.from({ length: 5 }, () => countAndCheck(store, rule, 60)));
+    expect(results.filter((blocked) => !blocked)).toHaveLength(3);
+    expect(results.filter((blocked) => blocked)).toHaveLength(2);
+  });
+
+  it("blocks when any one rule is over its limit", async () => {
+    const { countAndCheck } = await import("./rate-limit");
+    const store = memoryStore();
+    store.counts.set("b", 5);
+    expect(await countAndCheck(store, [{ key: "a", max: 10 }, { key: "b", max: 5 }], 60)).toBe(true);
   });
 });

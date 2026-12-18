@@ -90,3 +90,8 @@ export function fieldError(name: FieldName, value: string, all: Record<string, s
   const r = rule.safeParse(value);
   return r.success ? null : (r.error.issues[0]?.message ?? "Check this field");
 }
+
+// A repeated checkout key belongs to the same order only when the email and the total match too.
+export function sameOrder(saved: { email: string; totalCentavos: number }, email: string, totalCentavos: number): boolean {
+  return saved.email.trim().toLowerCase() === email.trim().toLowerCase() && saved.totalCentavos === totalCentavos;
+}

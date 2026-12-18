@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 // tested without a database.
 export type LimitStore = {
   failures(key: string, windowSeconds: number): Promise<number>;
-  addFailure(key: string, windowSeconds: number): Promise<void>;
+  // Counts one more and returns the new count for the window, in one step.
+  addFailure(key: string, windowSeconds: number): Promise<number>;
 };
 
 export type LimitRule = { key: string; max: number };
@@ -27,6 +28,14 @@ export async function isBlocked(store: LimitStore, rules: LimitRule[], windowSec
 
 export async function recordFailure(store: LimitStore, rules: LimitRule[], windowSeconds = TRACK_WINDOW_SECONDS): Promise<void> {
   await Promise.all(rules.map((rule) => store.addFailure(rule.key, windowSeconds)));
+}
+
+// Counts this request first, then compares the new count with the limit. Checking first and counting
+// afterwards lets a burst of parallel requests all read the same old count and all get through; with
+// the count taken in one step, only the first max requests in a window pass.
+export async function countAndCheck(store: LimitStore, rules: LimitRule[], windowSeconds: number): Promise<boolean> {
+  const counts = await Promise.all(rules.map((rule) => store.addFailure(rule.key, windowSeconds)));
+  return rules.some((rule, i) => counts[i] > rule.max);
 }
 
 // Order creation at checkout. Without a limit, one script could burn through the six-digit Order ID

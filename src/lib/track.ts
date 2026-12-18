@@ -60,12 +60,14 @@ export function dbLimitStore(): LimitStore {
     },
     async addFailure(key, windowSeconds) {
       // One statement: start a fresh window if the old one ran out, otherwise count one more failure.
-      await db.execute(sql`
+      const rows = await db.execute(sql`
         insert into rate_limits (key, failures, window_start) values (${key}, 1, now())
         on conflict (key) do update set
           failures = case when rate_limits.window_start > now() - make_interval(secs => ${windowSeconds}) then rate_limits.failures + 1 else 1 end,
           window_start = case when rate_limits.window_start > now() - make_interval(secs => ${windowSeconds}) then rate_limits.window_start else now() end
+        returning failures
       `);
+      return Number((rows[0] as { failures?: unknown } | undefined)?.failures ?? 1);
     },
   };
 }

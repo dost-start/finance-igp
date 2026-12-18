@@ -101,3 +101,16 @@ describe("checkout schema", () => {
     expect(fieldError("homeLandmark", "ok")).toBe("Add a landmark near your home");
   });
 });
+
+describe("sameOrder", () => {
+  it("matches the same email and total, ignoring case", async () => {
+    const { sameOrder } = await import("./checkout");
+    expect(sameOrder({ email: "Ana@Example.com", totalCentavos: 45000 }, "ana@example.com", 45000)).toBe(true);
+  });
+
+  it("refuses a different email or total", async () => {
+    const { sameOrder } = await import("./checkout");
+    expect(sameOrder({ email: "ana@example.com", totalCentavos: 45000 }, "ben@example.com", 45000)).toBe(false);
+    expect(sameOrder({ email: "ana@example.com", totalCentavos: 45000 }, "ana@example.com", 30000)).toBe(false);
+  });
+});

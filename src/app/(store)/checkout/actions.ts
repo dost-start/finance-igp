@@ -2,14 +2,14 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { FIELD_NAMES, checkoutSchema } from "@/lib/checkout";
+import { FIELD_NAMES, checkoutSchema, sameOrder } from "@/lib/checkout";
 import { lineTotal } from "@/lib/money";
 import { formatOrderId } from "@/lib/order-id";
 import { lastFour, normalizePhone } from "@/lib/phone";
 import { psgc } from "@/lib/psgc";
 import { isRegionCode } from "@/lib/regions";
 import { headers } from "next/headers";
-import { checkoutKey, checkoutLimit, isBlocked, recordHit } from "@/lib/rate-limit";
+import { checkoutKey, checkoutLimit, countAndCheck } from "@/lib/rate-limit";
 import { isStoreLocked } from "@/lib/store";
 import { dbLimitStore } from "@/lib/track";
 import { visitorAddress } from "@/lib/visitor";
@@ -66,19 +66,9 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
   const regionCode = address.region.code.slice(0, 2);
   if (!isRegionCode(regionCode)) return { ok: false, errors: { addrRegion: "Choose your region" }, values };
   const db = getDb();
+  let total = -1; // set once the cart is priced; -1 never matches a saved order
 
   try {
-    // Double tap or retry: the same checkout page load always maps to the same order.
-    const [existing] = await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.idempotencyKey, input.idempotencyKey)).limit(1);
-    if (existing) return { ok: true, orderUuid: existing.id };
-
-    // One visitor cannot create orders without limit (see checkoutLimit). A retry of an order that
-    // already exists, above, is never counted or blocked.
-    const limit = checkoutLimit();
-    const rule = [{ key: checkoutKey(visitorAddress(await headers())), max: limit.max }];
-    const counter = dbLimitStore();
-    if (await isBlocked(counter, rule, limit.windowSeconds)) return fail("There have been many orders from this connection in a short time, so please wait a few minutes and try again.", values);
-
     // The server is the price authority: look every item up and recompute the total.
     const ids = [...new Set(input.items.map((i) => i.productId))];
     const rows = await db.select().from(schema.products).where(inArray(schema.products.id, ids));
@@ -122,8 +112,28 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
       return fail(`Some items in your cart are no longer available${which}. Please update your cart.`, values);
     }
     const valid = lines.filter((l): l is NonNullable<typeof l> => l !== null);
-    const total = valid.reduce((sum, l) => sum + lineTotal(l.unitPriceCentavos, l.quantity), 0);
+    total = valid.reduce((sum, l) => sum + lineTotal(l.unitPriceCentavos, l.quantity), 0);
     const phone = normalizePhone(input.contactNumber) as string;
+
+    // Double tap or retry: the same checkout page load always maps to the same order, but only when it
+    // is the same order (same email and total). A reused key with different details is refused rather
+    // than handing back someone else's order.
+    const [existing] = await db
+      .select({ id: schema.orders.id, email: schema.orders.email, totalCentavos: schema.orders.totalCentavos })
+      .from(schema.orders)
+      .where(eq(schema.orders.idempotencyKey, input.idempotencyKey))
+      .limit(1);
+    if (existing) {
+      if (sameOrder(existing, input.email, total)) return { ok: true, orderUuid: existing.id };
+      return fail("This checkout page was already used for another order. Please reload the page and try again.", values);
+    }
+
+    // One visitor cannot create orders without limit (see checkoutLimit). A retry of an order that
+    // already exists, above, is never counted or blocked. The count is taken before the check, so a
+    // burst of parallel requests cannot all slip through.
+    const limit = checkoutLimit();
+    const rule = [{ key: checkoutKey(visitorAddress(await headers())), max: limit.max }];
+    if (await countAndCheck(dbLimitStore(), rule, limit.windowSeconds)) return fail("There have been many orders from this connection in a short time, so please wait a few minutes and try again.", values);
 
     const orderUuid = await db.transaction(async (tx) => {
       const seq = await tx.execute(sql`select nextval('order_number_seq')::int as n`);
@@ -160,13 +170,16 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
       await tx.insert(schema.statusEvents).values({ orderUuid: order.id, status: "order_received" });
       return order.id;
     });
-    await recordHit(counter, rule, limit.windowSeconds).catch(() => undefined);
     return { ok: true, orderUuid };
   } catch (e) {
     // Two taps racing on the same key: the loser finds the winner's order.
     if (typeof e === "object" && e && "code" in e && (e as { code?: string }).code === "23505") {
-      const [again] = await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.idempotencyKey, input.idempotencyKey)).limit(1);
-      if (again) return { ok: true, orderUuid: again.id };
+      const [again] = await db
+        .select({ id: schema.orders.id, email: schema.orders.email, totalCentavos: schema.orders.totalCentavos })
+        .from(schema.orders)
+        .where(eq(schema.orders.idempotencyKey, input.idempotencyKey))
+        .limit(1);
+      if (again && sameOrder(again, input.email, total)) return { ok: true, orderUuid: again.id };
     }
     console.error("createOrder failed");
     return fail("Something went wrong saving your order. Nothing was charged, so please try again in a moment.", values);

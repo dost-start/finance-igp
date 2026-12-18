@@ -7,7 +7,7 @@ import { judgeOcr, readingFromFields } from "@/lib/ocr/judge";
 import { amountField } from "@/lib/ocr/parse";
 import { CHANNEL_KEY, IMAGE_EXTENSION, MAX_RECEIPT_BYTES, checkReceipt, ocrFieldsSchema, referenceSchema } from "@/lib/receipt";
 import { getFileStore } from "@/lib/storage";
-import { UPLOAD_MAX, UPLOAD_WINDOW_SECONDS, isBlocked, recordHit, uploadKey } from "@/lib/rate-limit";
+import { UPLOAD_MAX, UPLOAD_WINDOW_SECONDS, countAndCheck, uploadKey } from "@/lib/rate-limit";
 import { isStoreLocked } from "@/lib/store";
 import { dbLimitStore } from "@/lib/track";
 import { visitorAddress } from "@/lib/visitor";
@@ -36,9 +36,7 @@ export async function POST(request: Request) {
 
   // One connection cannot hammer the upload route (see UPLOAD_MAX). Every attempt counts, good or bad.
   const rule = [{ key: uploadKey(visitorAddress(request.headers)), max: UPLOAD_MAX }];
-  const counter = dbLimitStore();
-  if (await isBlocked(counter, rule, UPLOAD_WINDOW_SECONDS)) return reply(429, { error: "too_many", message: "There have been many uploads from this connection in a short time. Please wait a few minutes and try again." });
-  await recordHit(counter, rule, UPLOAD_WINDOW_SECONDS).catch(() => undefined);
+  if (await countAndCheck(dbLimitStore(), rule, UPLOAD_WINDOW_SECONDS)) return reply(429, { error: "too_many", message: "There have been many uploads from this connection in a short time. Please wait a few minutes and try again." });
 
   let form: FormData;
   try {
