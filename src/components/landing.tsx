@@ -69,21 +69,6 @@ function CircuitArt() {
   );
 }
 
-// Reserved for the puzzle (it has its own PRD). It never blocks the store: with no address set it is empty.
-function PuzzleSlot() {
-  const url = process.env.NEXT_PUBLIC_PUZZLE_URL;
-  if (!url) return <section id="puzzle" aria-label="Puzzle" data-slot="puzzle" />;
-  return (
-    <section id="puzzle" aria-label="Puzzle" data-slot="puzzle" className="mt-12 rounded-lg border border-sky-300 bg-sky-50 p-6 text-center dark:border-sky-900 dark:bg-sky-950">
-      <h2 className="text-lg font-semibold">The START puzzle</h2>
-      <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">Solve it for a surprise. You do not need it to shop.</p>
-      <a href={url} className="mt-3 inline-block rounded-full bg-sky-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-900">
-        Open the puzzle
-      </a>
-    </section>
-  );
-}
-
 export function Landing({ lineup }: { lineup: LineupItem[] }) {
   const info = useStoreInfo();
   const second = useSecond();
@@ -209,7 +194,6 @@ export function Landing({ lineup }: { lineup: LineupItem[] }) {
         </section>
       )}
 
-      <PuzzleSlot />
     </main>
   );
 }

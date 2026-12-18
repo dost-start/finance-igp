@@ -31,8 +31,7 @@ test("the landing page counts down, previews the merch, and switches to the laun
   await expect(page.getByText("Coming soon").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Shop now" })).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("₱"); // prices wait for launch day
-  await expect(page.locator("[data-slot=puzzle]")).toHaveCount(1); // the reserved puzzle slot exists and is empty
-  expect(await page.locator("[data-slot=puzzle]").innerText()).toBe("");
+  await expect(page.locator("[data-slot=puzzle]")).toHaveCount(0); // the puzzle feature was dropped
 
   // 2. The shop itself is the home page, always open to browse, with prices.
   await page.goto("/");
