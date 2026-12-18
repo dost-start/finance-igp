@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { ProductForm } from "@/components/admin/product-form";
 import { requireTech } from "@/lib/admin";
 
@@ -29,7 +30,7 @@ async function New() {
 export default function NewProductPage() {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+      <Suspense fallback={<LoadingSkeleton />}>
         <New />
       </Suspense>
     </main>

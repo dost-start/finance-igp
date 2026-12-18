@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { z } from "zod";
 import { ProductForm } from "@/components/admin/product-form";
 import { getDb, schema } from "@/db";
@@ -41,7 +42,7 @@ async function Edit({ params }: { params: PageProps<"/admin/products/[id]">["par
 export default function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   return (
     <main>
-      <Suspense fallback={<p className="text-sm text-zinc-500 dark:text-zinc-400">Loading product…</p>}>
+      <Suspense fallback={<LoadingSkeleton label="Loading product" />}>
         <Edit params={params} />
       </Suspense>
     </main>
