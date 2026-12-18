@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { addItemWithResult, cartCount, cartTotal, parseCart, removeItem, setQuantity, type AddResult, type Cart, type CartItem, type LineKey } from "./cart";
+import { addItemWithResult, cartCount, cartTotal, parseCart, removeItem, restoreItem, setQuantity, type AddResult, type Cart, type CartItem, type LineKey } from "./cart";
 
 // Tiny browser store backed by localStorage. useSyncExternalStore gives the server an empty
 // cart and swaps in the saved one after hydration, so there is no mismatch flash.
@@ -75,6 +75,7 @@ export function useCart() {
     },
     setQty: (key: LineKey, qty: number) => commit(setQuantity(state, key, qty)),
     remove: (key: LineKey) => commit(removeItem(state, key)),
+    restore: (item: CartItem, index: number) => commit(restoreItem(state, item, index)),
     clear: () => commit(EMPTY),
   };
 }

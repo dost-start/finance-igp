@@ -102,7 +102,7 @@ export function toastFor(
 ): Omit<CartToastData, "id"> {
   if (outcome === "full") return { tone: "error", title: "Your cart is full", detail: "Remove something before adding more.", image: what.image };
   if (outcome === "capped" && addedQuantity === 0)
-    return { tone: "warning", title: `Limit of ${what.max} reached`, detail: `${what.name} is already at the most you can order in one line.`, image: what.image };
+    return { tone: "warning", title: `You already have the most allowed (${what.max}) in your cart.`, detail: `${what.name} is at the limit, so nothing was added.`, image: what.image };
   if (outcome === "capped")
     return { tone: "warning", title: `Added ${addedQuantity}, limit of ${what.max} reached`, detail: `${what.name} · ${what.detail}`, image: what.image };
   return { tone: "success", title: "Added to your cart.", detail: `${what.name} · ${what.detail}`, image: what.image };

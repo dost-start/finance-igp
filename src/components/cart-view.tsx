@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { MAX_QTY, lineId, lineKey } from "@/lib/cart";
+import { useEffect, useRef, useState } from "react";
+import { MAX_QTY, lineId, lineKey, type CartItem } from "@/lib/cart";
 import { useCart } from "@/lib/cart-store";
 import { formatPeso } from "@/lib/money";
 
@@ -35,8 +36,48 @@ function Heading({ count }: { count?: number }) {
   );
 }
 
+const UNDO_MS = 6000;
+
+// Wraps the cart so a removed line can be brought back for a few seconds. The notice sits outside the cart's
+// branches (empty, loading, full), so removing the last item keeps it, and its live region stays mounted.
 export function CartView() {
-  const { ready, items, count, total, setQty, remove } = useCart();
+  const cart = useCart();
+  const [removed, setRemoved] = useState<{ item: CartItem; index: number } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function onRemove(item: CartItem, index: number) {
+    cart.remove(lineKey(item));
+    setRemoved({ item, index });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setRemoved(null), UNDO_MS);
+  }
+  function undo() {
+    if (!removed) return;
+    cart.restore(removed.item, removed.index);
+    window.clearTimeout(timer.current);
+    setRemoved(null);
+  }
+
+  return (
+    <>
+      <CartContent cart={cart} onRemove={onRemove} />
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-40 flex justify-center sm:bottom-6">
+        {removed && (
+          <p className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-zinc-950 py-2 pl-5 pr-2 text-sm font-medium text-white shadow-2xl ring-1 ring-white/20 dark:bg-zinc-100 dark:ring-zinc-950/20 dark:text-zinc-950">
+            <span className="min-w-0 truncate">Removed {removed.item.name}.</span>
+            <button type="button" onClick={undo} className="shrink-0 rounded-full bg-brand-yellow px-4 py-1.5 font-bold text-zinc-950 hover:bg-brand-yellow-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              Undo
+            </button>
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function CartContent({ cart, onRemove }: { cart: ReturnType<typeof useCart>; onRemove: (item: CartItem, index: number) => void }) {
+  const { ready, items, count, total, setQty } = cart;
 
   if (!ready) {
     return (
@@ -83,7 +124,7 @@ export function CartView() {
       <Heading count={count} />
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_22rem] lg:gap-8">
         <ul className="space-y-3">
-          {items.map((i) => {
+          {items.map((i, index) => {
             const key = lineKey(i);
             const what = i.selection?.length ? `${i.name} (${i.selection.join(", ")})` : `${i.name}, size ${i.size}`;
             return (
@@ -133,9 +174,10 @@ export function CartView() {
                         <span aria-hidden="true">+</span>
                       </button>
                     </div>
+                    {i.quantity >= MAX_QTY && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Max {MAX_QTY} per item</p>}
                     <button
                       type="button"
-                      onClick={() => remove(key)}
+                      onClick={() => onRemove(i, index)}
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-medium text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-700 dark:text-zinc-400 dark:hover:bg-red-950 dark:hover:text-red-300"
                     >
                       <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

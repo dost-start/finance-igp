@@ -72,6 +72,21 @@ export function removeItem(cart: Cart, key: LineKey): Cart {
   return cart.filter((i) => !same(i, key));
 }
 
+// Puts a removed line back where it was (the cart's Undo). If the buyer has since added the same line again, or the
+// cart is full, it does nothing rather than merge or drop other lines.
+export function restoreItem(cart: Cart, item: CartItem, index: number): Cart {
+  if (cart.some((i) => same(i, item)) || cart.length >= MAX_LINES) return cart;
+  const at = Math.max(0, Math.min(Math.floor(index) || 0, cart.length));
+  return [...cart.slice(0, at), item, ...cart.slice(at)];
+}
+
+// A typed quantity, kept between 1 and MAX_QTY. `over` tells the page the buyer asked for more than allowed, so it
+// can say so instead of silently changing the number.
+export function clampQuantity(raw: string): { value: number; over: boolean } {
+  const n = Number(raw.replace(/\D/g, ""));
+  return { value: Math.min(MAX_QTY, Math.max(1, n || 1)), over: n > MAX_QTY };
+}
+
 export const cartCount = (cart: Cart) => cart.reduce((n, i) => n + i.quantity, 0);
 export const cartTotal = (cart: Cart) => cart.reduce((sum, i) => sum + i.unitPriceCentavos * i.quantity, 0);
 
