@@ -64,7 +64,7 @@ export function CartView() {
       <CartContent cart={cart} onRemove={onRemove} />
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-40 flex justify-center sm:bottom-6">
         {removed && (
-          <p className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-zinc-950 py-2 pl-5 pr-2 text-sm font-medium text-white shadow-2xl dark:bg-zinc-100 dark:text-zinc-950">
+          <p className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-zinc-950 py-2 pl-5 pr-2 text-sm font-medium text-white shadow-2xl ring-1 ring-white/20 dark:bg-zinc-100 dark:ring-zinc-950/20 dark:text-zinc-950">
             <span className="min-w-0 truncate">Removed {removed.item.name}.</span>
             <button type="button" onClick={undo} className="shrink-0 rounded-full bg-brand-yellow px-4 py-1.5 font-bold text-zinc-950 hover:bg-brand-yellow-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               Undo
