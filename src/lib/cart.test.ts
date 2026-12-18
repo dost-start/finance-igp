@@ -65,3 +65,31 @@ describe("add results", () => {
     expect(removeItem(c, { productId: "pk", size: "One size", selection: ["ST10", "ST09", "ST08", "ST07", "ST06"] })).toHaveLength(1);
   });
 });
+
+describe("undo and typed quantity", () => {
+  it("restores a removed line at its old place, once", async () => {
+    const { restoreItem } = await import("./cart");
+    const a = { ...shirtM, productId: "a" };
+    const b = { ...shirtM, productId: "b", quantity: 3 };
+    const c = { ...shirtM, productId: "c" };
+    const left = removeItem([a, b, c], b);
+    const back = restoreItem(left, b, 1);
+    expect(back.map((i) => i.productId)).toEqual(["a", "b", "c"]);
+    expect(back[1].quantity).toBe(3);
+    expect(restoreItem(back, b, 1)).toBe(back);
+    expect(restoreItem(left, b, 99).map((i) => i.productId)).toEqual(["a", "c", "b"]);
+  });
+  it("does not restore into a full cart", async () => {
+    const { restoreItem } = await import("./cart");
+    const full = Array.from({ length: MAX_LINES }, (_, n) => ({ ...shirtM, productId: `p${n}` }));
+    expect(restoreItem(full, { ...shirtM, productId: "x" }, 0)).toBe(full);
+  });
+  it("clamps typed quantities and flags the ones over the limit", async () => {
+    const { clampQuantity } = await import("./cart");
+    expect(clampQuantity("999")).toEqual({ value: MAX_QTY, over: true });
+    expect(clampQuantity(String(MAX_QTY))).toEqual({ value: MAX_QTY, over: false });
+    expect(clampQuantity("")).toEqual({ value: 1, over: false });
+    expect(clampQuantity("0")).toEqual({ value: 1, over: false });
+    expect(clampQuantity("4a")).toEqual({ value: 4, over: false });
+  });
+});

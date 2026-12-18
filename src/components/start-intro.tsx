@@ -5,7 +5,7 @@ import { INTRO_SVG } from "@/components/start-intro-svg";
 import { INTRO_SEEN_KEY, INTRO_REPLAY_EVENT } from "@/lib/intro";
 
 const HOLD_MS = 450; // how long the finished logo stays on screen before it lifts away
-const LEAVE_MS = 1000; // depart + curtain
+const LEAVE_MS = 1100; // depart + curtain (1000 ms of animation, plus a margin so the overlay is never hidden mid-curtain)
 const FALLBACK_MS = 6000; // if the browser never reports the animations as finished
 
 // Animations outside the intro that belong to its hand-over: the header's mark and wordmark reveal, and the shop
