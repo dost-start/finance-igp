@@ -1,10 +1,8 @@
-import { formatAddress } from "@/lib/address";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { renderEmail1, ticketFormUrl } from "@/lib/email/templates";
-import { sendOrderEmail } from "@/lib/email/send";
+import { EMAIL_1, deliverOutbox, queueEmail } from "@/lib/email/outbox";
 import { judgeOcr, readingFromFields } from "@/lib/ocr/judge";
 import { amountField } from "@/lib/ocr/parse";
 import { CHANNEL_KEY, IMAGE_EXTENSION, MAX_RECEIPT_BYTES, checkReceipt, ocrFieldsSchema, referenceSchema } from "@/lib/receipt";
@@ -92,13 +90,14 @@ export async function POST(request: Request) {
     return reply(502, { error: "storage_unavailable", message: "We could not store your receipt. Your order is saved, so please try again." });
   }
 
+  let outboxId: string | null = null;
   try {
     // The reading comes from the buyer's phone, so it is only a hint for finance. Bad or missing
     // values simply mean "not checked"; they never block the submit. The verdict is worked out here
     // from the order's real total and the typed reference, never taken from the browser.
     const reading = ocr.success ? readingFromFields(ocr.data.status ?? null, ocr.data.amount ?? null, ocr.data.reference ?? null) : null;
     const ocrResult = reading ? judgeOcr(reading, { totalCentavos: order.totalCentavos, typedReference: reference.data }) : "not_checked";
-    await db.transaction(async (tx) => {
+    outboxId = await db.transaction(async (tx) => {
       await tx.insert(schema.paymentProofs).values({
         orderUuid: order.id,
         channel: channel.key,
@@ -115,6 +114,7 @@ export async function POST(request: Request) {
         .returning({ id: schema.orders.id });
       if (moved.length === 0) throw new Error("already moved");
       await tx.insert(schema.statusEvents).values({ orderUuid: order.id, status: "pending_payment" });
+      return queueEmail(tx, { orderUuid: order.id, template: EMAIL_1 });
     });
   } catch (e) {
     // A second tap racing the first: the proof already exists, so treat it as submitted.
@@ -123,26 +123,10 @@ export async function POST(request: Request) {
     return reply(500, { error: "server", message: "Something went wrong. Please try again." });
   }
 
-  // Email 1 goes out after the response, so a slow mail server never holds up the buyer.
-  after(async () => {
-    const items = await db
-      .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, selection: schema.orderItems.selection })
-      .from(schema.orderItems)
-      .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
-      .where(eq(schema.orderItems.orderUuid, order.id));
-    const content = renderEmail1(
-      {
-        buyerName: order.buyerName,
-        items,
-        totalCentavos: order.totalCentavos,
-        universityAddress: order.universityAddress,
-        homeAddress: formatAddress(order),
-        homeLandmark: order.homeLandmark,
-      },
-      ticketFormUrl(),
-    );
-    await sendOrderEmail({ orderUuid: order.id, template: "1-order-received", to: order.email, content });
-  });
+  // Email 1 was queued with the proof and goes out after the response, so a slow mail server never
+  // holds up the buyer. If it fails, the outbox tries again later.
+  const queued = outboxId;
+  if (queued) after(() => deliverOutbox(queued).then(() => undefined));
 
   return reply(200, { ok: true });
 }

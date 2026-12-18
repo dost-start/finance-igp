@@ -57,6 +57,13 @@
       "when": 1797557368874,
       "tag": "0007_sticker_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797557928367,
+      "tag": "0008_email_outbox",
+      "breakpoints": true
     }
   ]
 }

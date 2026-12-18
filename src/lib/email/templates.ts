@@ -160,6 +160,15 @@ export function renderEmail9(d: { buyerName: string; reason: RejectReason; deadl
 export const STATUS_EMAIL_STATUSES = ["in_production", "out_for_shipping", "received_successfully", "canceled", "refund_in_process", "refund_successful"] as const;
 export type StatusEmailStatus = (typeof STATUS_EMAIL_STATUSES)[number];
 export const isStatusEmailStatus = (s: string): s is StatusEmailStatus => (STATUS_EMAIL_STATUSES as readonly string[]).includes(s);
+// The template each status email uses, so a status change can queue it before it is rendered.
+export const STATUS_TEMPLATE: Record<StatusEmailStatus, string> = {
+  in_production: "3-in-production",
+  out_for_shipping: "4-out-for-shipping",
+  received_successfully: "5-order-delivered",
+  canceled: "6-canceled",
+  refund_in_process: "7-refund-in-process",
+  refund_successful: "8-refund-successful",
+};
 
 export type StatusEmailData = {
   buyerName: string;

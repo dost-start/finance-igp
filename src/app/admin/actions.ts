@@ -10,11 +10,12 @@ import type { OrderStatus } from "@/db/schema";
 import { requireAdmin, writeAudit } from "@/lib/admin";
 import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
-import { sendOrderEmail } from "@/lib/email/send";
-import { REJECT_REASONS, STATUS_EMAIL_STATUSES, cleanNote, rejectionDeadline, renderEmail2, renderEmail9, ticketFormUrl, type RejectReason } from "@/lib/email/templates";
+import { EMAIL_2, EMAIL_9, deliverOutbox, queueEmail, requeueConfirmation, retryNow } from "@/lib/email/outbox";
+import { REJECT_REASONS, STATUS_EMAIL_STATUSES, cleanNote, rejectionDeadline, type RejectReason } from "@/lib/email/templates";
 import { changeStatus, correctStatus, sendStatusEmails, type ChangedOrder } from "@/lib/status-change";
 import { canTransition, STATUS_LABEL } from "@/lib/status";
-import { mintTrackingToken, trackingUrl } from "@/lib/tracking";
+import { PAID_STATUSES } from "@/lib/shop-audit";
+import { mintTrackingToken } from "@/lib/tracking";
 
 const uuid = z.uuid();
 
@@ -51,14 +52,6 @@ async function loadOrder(orderUuid: string) {
   return order ?? null;
 }
 
-async function itemsFor(orderUuid: string) {
-  return getDb()
-    .select({ name: schema.products.name, size: schema.orderItems.size, quantity: schema.orderItems.quantity, selection: schema.orderItems.selection })
-    .from(schema.orderItems)
-    .innerJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
-    .where(eq(schema.orderItems.orderUuid, orderUuid));
-}
-
 // Confirm: Pending Payment -> Payment Confirmation. Mints the tracking token (only its hash is
 // stored), records who verified, and emails the Order ID and tracking link.
 export async function confirmPayment(orderUuid: string) {
@@ -71,27 +64,22 @@ export async function confirmPayment(orderUuid: string) {
 
   const { token, hash } = mintTrackingToken();
   const db = getDb();
-  const ok = await db.transaction(async (tx) => {
+  const outboxId = await db.transaction(async (tx) => {
     const moved = await tx
       .update(schema.orders)
       .set({ status: "payment_confirmation", trackingTokenHash: hash })
       .where(and(eq(schema.orders.id, orderUuid), eq(schema.orders.status, "pending_payment")))
       .returning({ id: schema.orders.id });
-    if (moved.length === 0) return false;
+    if (moved.length === 0) return null;
     await tx.update(schema.paymentProofs).set({ verifiedBy: admin.id }).where(eq(schema.paymentProofs.orderUuid, orderUuid));
     await tx.insert(schema.statusEvents).values({ orderUuid, status: "payment_confirmation", changedBy: admin.id });
     await writeAudit(tx, { adminId: admin.id, action: "payment.confirm", orderUuid, before: { status: "pending_payment" }, after: { status: "payment_confirmation" } });
-    return true;
+    return (await queueEmail(tx, { orderUuid, template: EMAIL_2 })) ?? "";
   });
-  if (!ok) stale(orderUuid);
+  if (outboxId === null) stale(orderUuid);
 
-  after(async () => {
-    const content = renderEmail2(
-      { buyerName: order.buyerName, orderId: order.orderId, trackingUrl: trackingUrl(token), contactLast4: order.contactLast4, items: await itemsFor(orderUuid), totalCentavos: order.totalCentavos },
-      ticketFormUrl(),
-    );
-    await sendOrderEmail({ orderUuid, template: "2-payment-confirmation", to: order.email, content });
-  });
+  // The token is only in memory here; if this first try fails, a retry mints a new one.
+  if (outboxId) after(() => deliverOutbox(outboxId, { trackingToken: token }).then(() => undefined));
   await goNext("confirmed", orderUuid);
 }
 
@@ -106,23 +94,21 @@ export async function rejectPayment(orderUuid: string, formData: FormData) {
   if (!canTransition(order.status, "payment_rejected")) stale(orderUuid);
   await emailRoomOrRedirect(orderUuid);
 
-  const ok = await getDb().transaction(async (tx) => {
+  const deadline = rejectionDeadline(new Date());
+  const outboxId = await getDb().transaction(async (tx) => {
     const moved = await tx
       .update(schema.orders)
       .set({ status: "payment_rejected" })
       .where(and(eq(schema.orders.id, orderUuid), eq(schema.orders.status, "pending_payment")))
       .returning({ id: schema.orders.id });
-    if (moved.length === 0) return false;
+    if (moved.length === 0) return null;
     await tx.insert(schema.statusEvents).values({ orderUuid, status: "payment_rejected", changedBy: admin.id, note: reason });
     await writeAudit(tx, { adminId: admin.id, action: "payment.reject", orderUuid, before: { status: "pending_payment" }, after: { status: "payment_rejected", reason } });
-    return true;
+    return (await queueEmail(tx, { orderUuid, template: EMAIL_9, params: { reason, deadline: deadline.toISOString() } })) ?? "";
   });
-  if (!ok) stale(orderUuid);
+  if (outboxId === null) stale(orderUuid);
 
-  after(async () => {
-    const content = renderEmail9({ buyerName: order.buyerName, reason, deadline: rejectionDeadline(new Date()) }, ticketFormUrl());
-    await sendOrderEmail({ orderUuid, template: "9-payment-rejected", to: order.email, content });
-  });
+  if (outboxId) after(() => deliverOutbox(outboxId).then(() => undefined));
   await goNext("rejected", orderUuid);
 }
 
@@ -183,7 +169,15 @@ export async function bulkSetStatus(_prev: BulkState, formData: FormData): Promi
   const changed: ChangedOrder[] = [];
   const skipped: string[] = [];
   for (const id of ids) {
-    const r = await changeStatus(admin, id, to as OrderStatus, note);
+    // One order failing (a lost connection, a bad row) must not stop the rest or hide what already moved.
+    let r: Awaited<ReturnType<typeof changeStatus>>;
+    try {
+      r = await changeStatus(admin, id, to as OrderStatus, note);
+    } catch {
+      console.error("bulk status change failed for one order");
+      skipped.push("An order could not be changed because of an error. Try it again on its own page");
+      continue;
+    }
     if (r.ok) changed.push(r.order);
     else if (r.reason === "not_allowed") skipped.push(`${r.orderId} is ${STATUS_LABEL[r.from]}, which cannot move to ${STATUS_LABEL[to as OrderStatus]}`);
     else skipped.push("An order in the selection no longer exists");
@@ -194,4 +188,35 @@ export async function bulkSetStatus(_prev: BulkState, formData: FormData): Promi
   const label = STATUS_LABEL[to as OrderStatus];
   const head = changed.length > 0 ? `${changed.length} ${changed.length === 1 ? "order" : "orders"} moved to ${label}. Buyers are being emailed.` : "No orders were changed.";
   return { ok: changed.length > 0, message: skipped.length > 0 ? `${head} ${skipped.length} skipped.` : head, skipped };
+}
+
+// Resend confirmation: for a buyer whose Email 2 never arrived (or who lost it). Only the tracking
+// token's hash is stored, so the old link cannot be sent again: this mints a new one, which also
+// retires the old link. Recorded in the audit log.
+export async function resendConfirmation(orderUuid: string) {
+  const admin = await requireAdmin();
+  if (!uuid.safeParse(orderUuid).success) redirect("/admin");
+  const order = await loadOrder(orderUuid);
+  if (!order) redirect("/admin");
+  if (!order.trackingTokenHash || !(PAID_STATUSES as readonly string[]).includes(order.status)) redirect(`/admin/orders/${orderUuid}?notice=resend_not_allowed`);
+  await emailRoomOrRedirect(orderUuid);
+
+  const outboxId = await getDb().transaction(async (tx) => {
+    await writeAudit(tx, { adminId: admin.id, action: "email.resend_confirmation", orderUuid, before: null, after: { template: EMAIL_2 } });
+    return requeueConfirmation(tx, orderUuid);
+  });
+  after(() => deliverOutbox(outboxId).then(() => undefined));
+  redirect(`/admin/orders/${orderUuid}?done=resent`);
+}
+
+// "Try again now" on the email log: sends every email that is still waiting or gave up, without
+// repeating any status change.
+export async function retryEmails(formData: FormData) {
+  await requireAdmin();
+  const ids = [...new Set(formData.getAll("ids").map(String))].filter((id) => uuid.safeParse(id).success).slice(0, BULK_MAX);
+  if (ids.length === 0) redirect("/admin/emails");
+  if (!checkBudget(await emailBudget(), ids.length).ok) redirect("/admin/emails?notice=email_limit");
+  const counts = await retryNow(ids);
+  revalidatePath("/admin/emails");
+  redirect(`/admin/emails?retried=${counts.sent}&left=${ids.length - counts.sent}`);
 }

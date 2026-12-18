@@ -173,3 +173,18 @@ describe("Emails 3 to 8 (status updates)", () => {
     expect(cleanNote(null)).toBeNull();
   });
 });
+
+describe("STATUS_TEMPLATE", () => {
+  it("matches the template each status email renders with", async () => {
+    const { STATUS_EMAIL_STATUSES, STATUS_TEMPLATE, renderStatusEmail } = await import("./templates");
+    for (const status of STATUS_EMAIL_STATUSES) {
+      const { template } = renderStatusEmail(
+        status,
+        { buyerName: "A", orderId: "R13000001", totalCentavos: 100, universityAddress: "U", homeAddress: "H", homeLandmark: "", note: null, at: new Date() },
+        null,
+        { siteUrl: "https://example.com", refundTimeframe: "5 days" },
+      );
+      expect(STATUS_TEMPLATE[status]).toBe(template);
+    }
+  });
+});

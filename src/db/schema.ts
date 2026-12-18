@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -175,6 +176,31 @@ export const emailLogs = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("email_logs_sent_idx").on(t.sentAt)],
+).enableRLS();
+
+// Emails waiting to go out (or that went out), one row per order and template. A status change writes
+// its row in the same transaction, so an email can never be lost between the two. The unique index is
+// also the "send each template once per order" rule. params holds only what the template needs that
+// is not on the order (a finance note, a rejection reason); never a tracking token.
+export type OutboxParams = { status?: string; note?: string | null; at?: string; reason?: string; deadline?: string; force?: boolean };
+
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderUuid: uuid("order_uuid")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    template: text("template").notNull(),
+    params: jsonb("params").$type<OutboxParams>().notNull().default({}),
+    state: text("state").notNull().default("pending"), // pending | sent | gave_up
+    attempts: integer("attempts").notNull().default(0),
+    lastResult: text("last_result"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("email_outbox_order_template_unique").on(t.orderUuid, t.template), index("email_outbox_due_idx").on(t.state, t.nextAttemptAt)],
 ).enableRLS();
 
 // Payment QR codes are data, not code, so finance can change them without a deploy (NF10).
