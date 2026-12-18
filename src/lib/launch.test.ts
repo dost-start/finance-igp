@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LAUNCH_AT, countdown, countdownSentence, formatLaunch, isoToManilaInput, launchMs, manilaInputToIso, parseLaunchAt } from "./launch";
+import { DEFAULT_LAUNCH_AT, countdown, landingPhase, resolvePreview, countdownSentence, formatLaunch, isoToManilaInput, launchMs, manilaInputToIso, parseLaunchAt } from "./launch";
 
 describe("launch date setting", () => {
   it("falls back to the planned date when missing, broken or out of range", () => {
@@ -43,5 +43,27 @@ describe("countdown", () => {
     expect(countdownSentence({ done: false, days: 1, hours: 1, minutes: 1, seconds: 30 })).toBe("Opens in 1 day, 1 hour and 1 minute.");
     expect(countdownSentence({ done: false, days: 12, hours: 0, minutes: 5, seconds: 0 })).toBe("Opens in 12 days, 0 hours and 5 minutes.");
     expect(countdownSentence({ done: true, days: 0, hours: 0, minutes: 0, seconds: 0 })).toBe("The store is open.");
+  });
+});
+
+describe("launch preview", () => {
+  it("applies only for a signed-in admin asking for a known state", () => {
+    expect(resolvePreview("live", true)).toBe("live");
+    expect(resolvePreview("countdown", true)).toBe("countdown");
+    expect(resolvePreview(["live", "countdown"], true)).toBe("live");
+    for (const bad of [undefined, "", "yes", "LIVE", []]) expect(resolvePreview(bad as string | undefined, true), String(bad)).toBeNull();
+  });
+  it("is ignored for anyone who is not an admin", () => {
+    expect(resolvePreview("live", false)).toBeNull();
+    expect(resolvePreview("countdown", false)).toBeNull();
+  });
+  it("picks the view from the clock, unless a preview is on", () => {
+    const at = "2026-11-13T00:00:00+08:00";
+    const before = launchMs(at) - 1000;
+    const after = launchMs(at) + 1000;
+    expect(landingPhase(before, at, null)).toBe("countdown");
+    expect(landingPhase(after, at, null)).toBe("live");
+    expect(landingPhase(after, at, "countdown")).toBe("countdown");
+    expect(landingPhase(before, at, "live")).toBe("live");
   });
 });

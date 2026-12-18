@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { ShelfRow } from "@/components/shelf-row";
-import { DEFAULT_LAUNCH_AT, countdown, countdownSentence, formatLaunch, launchMs } from "@/lib/launch";
+import { DEFAULT_LAUNCH_AT, countdown, countdownSentence, formatLaunch, landingPhase, launchMs, type LaunchPreview } from "@/lib/launch";
 import { formatPeso } from "@/lib/money";
 import { useStoreInfo } from "@/lib/use-store-locked";
 
@@ -16,6 +16,7 @@ function subscribe(onTick: () => void) {
   return () => clearInterval(id);
 }
 const useSecond = (): number => useSyncExternalStore(subscribe, () => Math.floor(Date.now() / 1000), () => 0);
+const DAY_MS = 86_400_000;
 
 // One countdown tile. Each new value is a new element (key), so it rolls in with .lp-tick (src/app/shop.css).
 function Unit({ value, label }: { value: number; label: string }) {
@@ -69,15 +70,19 @@ function CircuitArt() {
   );
 }
 
-export function Landing({ lineup }: { lineup: LineupItem[] }) {
+export function Landing({ lineup, preview = null }: { lineup: LineupItem[]; preview?: LaunchPreview | null }) {
   const info = useStoreInfo();
   const second = useSecond();
   const launchAt = info?.launchAt ?? DEFAULT_LAUNCH_AT;
   // Until the clock and the setting are both known, show a quiet placeholder instead of a wrong state.
-  const known = info !== null && second !== 0;
+  // A preview needs no setting from the server; it only needs the clock.
+  const known = (info !== null || preview !== null) && second !== 0;
   const now = second * 1000;
-  const c = countdown(launchMs(launchAt), now);
-  const live = known && c.done;
+  // A countdown preview after the real date has passed counts to a sample time three days out (moving
+  // once a day), so finance sees a running clock instead of zeros.
+  const target = preview === "countdown" && launchMs(launchAt) <= now ? (Math.floor(now / DAY_MS) + 3) * DAY_MS : launchMs(launchAt);
+  const c = countdown(target, now);
+  const live = known && landingPhase(now, launchAt, preview) === "live";
 
   return (
     // data-landing: while this page is not in its live phase, the header hides Shop, Track order and Cart
@@ -121,7 +126,7 @@ export function Landing({ lineup }: { lineup: LineupItem[] }) {
                   <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 5.5h12v10H4zM4 9h12M7.5 3.5v3M12.5 3.5v3" />
                   </svg>
-                  Opens {formatLaunch(launchAt)}
+                  Opens {formatLaunch(new Date(target).toISOString())}
                 </p>
               </div>
             )}
