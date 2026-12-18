@@ -11,6 +11,25 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.1.1",
+    date: "2026-12-18",
+    title: "QA fixes for the admin area, cart and checkout",
+    changes: [
+      { kind: "added", text: "The Store page can preview the landing page's countdown and launch day in a new tab without changing the real launch date. Only signed-in admins see the preview." },
+      { kind: "added", text: "Removing something from the cart can be undone for a few seconds." },
+      { kind: "added", text: "The audit log shows the old and new values of each change, and the Products list shows a small photo of each product." },
+      { kind: "changed", text: "Payment Confirmation is now called Payment Confirmed everywhere, matching the emails." },
+      { kind: "changed", text: "Regions are listed in the standard order with NCR first, at checkout and in the Shop audit filter." },
+      { kind: "changed", text: "Known university abbreviations show the full name on admin screens, payment channels show their proper names, and the Help page matches the current screens." },
+      { kind: "changed", text: "The courier preview at checkout shows the name, mobile number, address, landmark and postal code." },
+      { kind: "fixed", text: "The Shop audit table fits beside the sidebar and emails no longer break mid-word. The Orders list keeps the status visible on narrow screens." },
+      { kind: "fixed", text: "Greyed-out order checkboxes say why, the More filters choices say what a blank means, and Unreadable or Not matching badges no longer stay on settled orders." },
+      { kind: "fixed", text: "A wrong order link shows an admin page instead of the shop's not-found page, and admin pages show a quiet placeholder instead of Loading lines." },
+      { kind: "fixed", text: "Checkout shows one progress bar and one Back to cart link, says when the school address is too short, and lines up the postal code field." },
+      { kind: "fixed", text: "The header no longer covers the size buttons, adding past the limit of 20 says nothing was added, and typing more than 20 shows the limit instead of changing silently." },
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-12-18",
     title: "Written delivery address, sticker pack, Data tab and reliable emails",

@@ -2,6 +2,29 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.1.1: QA fixes for the admin area, cart and checkout (2026-12-18)
+
+### Added
+
+- The Store page can preview the landing page's countdown and launch day in a new tab without changing the real launch date. Only signed-in admins see the preview.
+- Removing something from the cart can be undone for a few seconds.
+- The audit log shows the old and new values of each change, and the Products list shows a small photo of each product.
+
+### Changed
+
+- Payment Confirmation is now called Payment Confirmed everywhere, matching the emails.
+- Regions are listed in the standard order with NCR first, at checkout and in the Shop audit filter.
+- Known university abbreviations show the full name on admin screens, payment channels show their proper names, and the Help page matches the current screens.
+- The courier preview at checkout shows the name, mobile number, address, landmark and postal code.
+
+### Fixed
+
+- The Shop audit table fits beside the sidebar and emails no longer break mid-word. The Orders list keeps the status visible on narrow screens.
+- Greyed-out order checkboxes say why, the More filters choices say what a blank means, and Unreadable or Not matching badges no longer stay on settled orders.
+- A wrong order link shows an admin page instead of the shop's not-found page, and admin pages show a quiet placeholder instead of Loading lines.
+- Checkout shows one progress bar and one Back to cart link, says when the school address is too short, and lines up the postal code field.
+- The header no longer covers the size buttons, adding past the limit of 20 says nothing was added, and typing more than 20 shows the limit instead of changing silently.
+
 ## 1.1.0: Written delivery address, sticker pack, Data tab and reliable emails (2026-12-18)
 
 ### Added
