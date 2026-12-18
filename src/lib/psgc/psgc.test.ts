@@ -21,6 +21,15 @@ describe("PSGC address list (fixture)", () => {
     const swapped = createPsgc({ ...(fixture as unknown as PsgcData), regions: [...(fixture as unknown as PsgcData).regions].reverse() });
     expect(swapped.regions()[0].code).toBe("1300000000");
   });
+  it("preloads every list above barangays under the exact query the checkout asks for", () => {
+    expect(p.upperLists()).toEqual({
+      "": p.regions(),
+      "?region=1300000000&province=": p.citiesOf("1300000000", ""),
+      "?region=0700000000": p.provincesOf("0700000000"),
+      "?region=0700000000&province=0702200000": p.citiesOf("0700000000", "0702200000"),
+      [`?region=0700000000&province=${NO_PROVINCE}`]: p.citiesOf("0700000000", NO_PROVINCE),
+    });
+  });
   it("accepts a real chain of codes and returns the names", () => {
     const r = p.resolve({ region: "1300000000", province: "", city: "1380600000", barangay: "1380601002" });
     expect(r).toEqual({ ok: true, address: { region: { code: "1300000000", name: "National Capital Region (NCR)" }, province: null, city: { code: "1380600000", name: "City of Testmanila" }, barangay: { code: "1380601002", name: "Barangay 2" } } });
@@ -59,5 +68,11 @@ describe.skipIf((real as unknown as PsgcData).regions.length === 0)("PSGC addres
   it("NCR has no provinces and every city has barangays", () => {
     expect(psa.provincesOf("1300000000")).toEqual([]);
     expect(data.cities.filter(([code]) => !data.barangays[code]?.length).map(([, name]) => name)).toEqual([]);
+  });
+  it("the preloaded lists cover every city exactly once", () => {
+    const lists = psa.upperLists();
+    const cityCodes = Object.entries(lists).filter(([q]) => q.includes("province=")).flatMap(([, items]) => items.map((c) => c.code));
+    expect(cityCodes.length).toBe(data.cities.length);
+    expect(new Set(cityCodes).size).toBe(data.cities.length);
   });
 });
