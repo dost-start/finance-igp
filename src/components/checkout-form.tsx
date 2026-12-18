@@ -425,8 +425,17 @@ export function CheckoutForm() {
   };
 
   // Enter in a field moves on instead of placing the order before the last card.
+  // Dropdowns are handled on change, not input: a pick fires input first and change a moment later, and a
+  // re-render in between snaps a controlled dropdown (region, province, city) back to its old value, so the
+  // buyer's first pick was lost and they had to pick twice.
   const onInput = (e: FormEvent<HTMLFormElement>) => {
-    const name = (e.target as HTMLInputElement).name;
+    if ((e.target as HTMLElement).tagName === "SELECT") return;
+    markEdited((e.target as HTMLInputElement).name);
+  };
+  const onChange = (e: FormEvent<HTMLFormElement>) => {
+    if ((e.target as HTMLElement).tagName === "SELECT") markEdited((e.target as HTMLSelectElement).name);
+  };
+  const markEdited = (name: string) => {
     if (!name) return;
     setEdited((p) => (p[name] ? p : { ...p, [name]: true }));
     setStepErrors((p) => {
@@ -456,7 +465,7 @@ export function CheckoutForm() {
   );
 
   return (
-    <form ref={formRef} action={submit} onSubmit={onSubmit} onKeyDown={onKeyDown} onInput={onInput} onBlur={onBlur} className="mt-8 grid scroll-mt-4 items-start gap-6 lg:grid-cols-[1fr_24rem] lg:gap-8" noValidate>
+    <form ref={formRef} action={submit} onSubmit={onSubmit} onKeyDown={onKeyDown} onInput={onInput} onChange={onChange} onBlur={onBlur} className="mt-8 grid scroll-mt-4 items-start gap-6 lg:grid-cols-[1fr_24rem] lg:gap-8" noValidate>
       <div key={failed ? JSON.stringify([failed.values, failed.errors, failed.message]) : "initial"} className="space-y-5">
         {failed?.message && (
           <p role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
