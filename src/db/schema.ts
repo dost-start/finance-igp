@@ -68,6 +68,9 @@ export const orders = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(), // internal, used in the pay-page URL
     orderId: text("order_id").notNull().unique(), // R + region + 6 digits, shown after verification only
+    // What a buyer quotes before the payment is verified. Not the Order ID and not usable for tracking. The
+    // database makes it, so no insert has to.
+    submissionReference: text("submission_reference").notNull().unique().default(sql`('SR-' || upper(substr(gen_random_uuid()::text, 1, 8)))`),
     regionCode: text("region_code").notNull(),
     buyerName: text("buyer_name").notNull(),
     university: text("university").notNull(),
@@ -95,6 +98,19 @@ export const orders = pgTable(
     status: orderStatus("status").notNull().default("order_received"),
     trackingTokenHash: text("tracking_token_hash"), // sha-256 of the emailed token, minted at confirmation
     idempotencyKey: text("idempotency_key").unique(), // one checkout page load = one order, even on double taps
+    // Fulfillment (release 1.2.0). Rules: src/lib/order-details.ts.
+    productionBatch: text("production_batch"),
+    courier: text("courier"),
+    trackingNumber: text("tracking_number"),
+    trackingLink: text("tracking_link"),
+    deliveryNote: text("delivery_note"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    // Cancel and refund (release 1.2.0). amountReceivedCentavos: null = never asked (older orders), 0 = no money came in.
+    amountReceivedCentavos: integer("amount_received_centavos"),
+    refundCentavos: integer("refund_centavos"),
+    refundReason: text("refund_reason"), // why the refund is lower than the amount received
+    payoutReference: text("payout_reference"),
+    refundedAt: timestamp("refunded_at", { withTimezone: true }),
     privacyConsentAt: timestamp("privacy_consent_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },
@@ -137,6 +153,26 @@ export const paymentProofs = pgTable("payment_proofs", {
   verifiedBy: uuid("verified_by").references(() => adminAccounts.id),
   createdAt: createdAt(),
 }).enableRLS();
+
+// Receipts that were rejected and then replaced by a corrected one. payment_proofs keeps exactly one current
+// receipt per order (every list and the CSV join on it), so the old one moves here.
+export const replacedReceipts = pgTable(
+  "replaced_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderUuid: uuid("order_uuid").notNull().references(() => orders.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    referenceNumber: text("reference_number").notNull(),
+    driveFileId: text("drive_file_id"),
+    ocrAmount: text("ocr_amount"),
+    ocrReference: text("ocr_reference"),
+    ocrResult: ocrResult("ocr_result").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(), // when the buyer sent it
+    replacedBy: uuid("replaced_by").references(() => adminAccounts.id),
+    createdAt: createdAt(), // when it was replaced
+  },
+  (t) => [index("replaced_receipts_order_idx").on(t.orderUuid)],
+).enableRLS();
 
 export const statusEvents = pgTable(
   "status_events",

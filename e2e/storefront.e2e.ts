@@ -9,7 +9,7 @@ test("product images load and unknown product pages are still a real 404", async
   for (const src of srcs.slice(0, 4)) {
     const res = await request.get(src);
     expect(res.status(), src).toBe(200);
-    expect(res.headers()["content-type"]).toContain("image/svg+xml");
+    expect(res.headers()["content-type"]).toMatch(/^image\//);
   }
   await expect(page.locator('a[href^="/products/"] img').first()).toHaveJSProperty("complete", true);
 

@@ -6,7 +6,7 @@ export const SHELVES = [
   { id: "lanyards", label: "Lanyards", types: ["lanyard"] },
   { id: "bags", label: "Bags", types: ["tote"] },
   { id: "pins", label: "Pins", types: ["pin"] },
-  { id: "stickers", label: "Stickers", types: ["sticker_pack", "sticker"] },
+  { id: "stickers", label: "Stickers", types: ["sticker_sheet", "sticker_pack", "sticker"] },
 ] as const;
 
 export const MORE_SHELF = { id: "more", label: "More" } as const;
@@ -16,5 +16,9 @@ export function shelfOf(productType: string): { id: string; label: string } {
   return shelf ? { id: shelf.id, label: shelf.label } : MORE_SHELF;
 }
 
-// Stickers and pins are cut-out art, so they sit inside their frame; garments and the rest fill it.
+// Stickers and pins are cut-out art, so they sit inside their frame; garments and the rest fill it. A sticker sheet
+// is not a cutout (it is a full A4 print), but it must never be cropped either: see keepWhole.
 export const isCutout = (productType: string) => productType === "sticker" || productType === "sticker_pack" || productType === "pin";
+
+// Photos that must be shown whole, never cropped: cutouts, and A4 sticker sheets (portrait art in a square frame).
+export const keepWhole = (productType: string) => isCutout(productType) || productType === "sticker_sheet";

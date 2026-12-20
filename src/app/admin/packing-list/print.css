@@ -1,0 +1,38 @@
+/* Packing list on A4: black on white, no admin navigation, each order kept in one piece. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .admin-shell {
+    display: block !important;
+  }
+  .admin-shell > :not(#main) {
+    display: none !important;
+  }
+  #main {
+    padding: 0 !important;
+  }
+  #main > div {
+    max-width: none !important;
+  }
+  .packing-screen-only {
+    display: none !important;
+  }
+  .packing-sheet,
+  .packing-sheet * {
+    background: #fff !important;
+    color: #000 !important;
+    border-color: #000 !important;
+    box-shadow: none !important;
+  }
+  .packing-order {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

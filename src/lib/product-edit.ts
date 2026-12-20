@@ -68,6 +68,7 @@ export const PRODUCT_TYPES = [
   { value: "tote", label: "Tote bag" },
   { value: "pin", label: "Pin" },
   { value: "sticker", label: "Sticker" },
+  { value: "sticker_sheet", label: "Sticker sheet" },
   { value: "other", label: "Other" },
 ] as const;
 

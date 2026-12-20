@@ -67,6 +67,7 @@ export async function placeOrder(page: Page, o: { name: string; email: string; r
   const orderUuid = page.url().split("/").pop() as string;
 
   const image = await drawReceipt(page, { amount: o.receipt.amount, reference: o.receipt.reference ?? o.reference, blank: o.receipt.blank, blur: o.receipt.blur });
+  await page.getByRole("button", { name: "I have paid" }).click();
   await page.getByLabel("Reference number").fill(o.reference);
   await page.getByLabel("Receipt image").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: image });
   await page.getByRole("button", { name: /Submit payment details|Checking receipt|Uploading/ }).click();

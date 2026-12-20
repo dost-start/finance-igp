@@ -12,6 +12,25 @@ export function TrackingResult({ order }: { order: TrackedOrder }) {
       </div>
       {order.text && <p className="mt-3 leading-7">{order.text}</p>}
 
+      {order.shipping && (
+        <>
+          <h2 className="mt-6 text-sm font-semibold">Shipment</h2>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-zinc-500 dark:text-zinc-400">Courier</dt>
+            <dd className="font-medium">{order.shipping.courier}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Tracking number</dt>
+            <dd className="break-all font-mono font-medium">{order.shipping.trackingNumber}</dd>
+          </dl>
+          {order.shipping.trackingLink && (
+            <p className="mt-2 text-sm">
+              <a href={order.shipping.trackingLink} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
+                Track with {order.shipping.courier} (opens in a new tab)
+              </a>
+            </p>
+          )}
+        </>
+      )}
+
       <h2 className="mt-6 text-sm font-semibold">Progress</h2>
       <ol className="mt-2 space-y-2 text-sm">
         {order.timeline.map((e, n) => (

@@ -50,3 +50,15 @@ export const ocrFieldsSchema = z.object({
     .regex(/^[A-Za-z0-9 \-_/]+$/)
     .optional(),
 });
+
+// Browser same-origin check: a page on another site cannot post to a receipt route. Shared by the buyer's
+// upload and the admin routes.
+export function sameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === request.headers.get("host");
+  } catch {
+    return false;
+  }
+}

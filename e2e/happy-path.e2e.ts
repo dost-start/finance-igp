@@ -41,6 +41,7 @@ test("buyer orders and pays, finance confirms, buyer tracks the order", async ({
   await page.waitForURL(/\/pay\/[0-9a-f-]{36}$/);
   const orderUuid = page.url().split("/").pop() as string;
   await expect(page.locator("body")).not.toContainText(/R13\d{6}/);
+  await page.getByRole("button", { name: "I have paid" }).click();
   await page.getByLabel("Reference number").fill("E2E123456789");
   await page.getByLabel("Receipt image").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: ONE_PIXEL_PNG });
   await page.getByRole("button", { name: "Submit payment details" }).click();

@@ -5,7 +5,7 @@ import { getDb, schema } from "@/db";
 import { EMAIL_1, deliverOutbox, queueEmail } from "@/lib/email/outbox";
 import { judgeOcr, readingFromFields } from "@/lib/ocr/judge";
 import { amountField } from "@/lib/ocr/parse";
-import { CHANNEL_KEY, IMAGE_EXTENSION, MAX_RECEIPT_BYTES, checkReceipt, ocrFieldsSchema, referenceSchema } from "@/lib/receipt";
+import { CHANNEL_KEY, IMAGE_EXTENSION, MAX_RECEIPT_BYTES, checkReceipt, ocrFieldsSchema, referenceSchema, sameOrigin } from "@/lib/receipt";
 import { getFileStore } from "@/lib/storage";
 import { UPLOAD_MAX, UPLOAD_WINDOW_SECONDS, countAndCheck, uploadKey } from "@/lib/rate-limit";
 import { isStoreLocked } from "@/lib/store";
@@ -15,17 +15,6 @@ import { STORE_CLOSED_MESSAGE } from "@/lib/store-lock";
 
 const reply = (status: number, body: Record<string, unknown>) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-
-// Browser same-origin check: a page on another site cannot post here with a visitor's order.
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === request.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 // The order is saved before this runs (checkout), so a storage problem here never loses it:
 // the buyer just retries the upload on the same page.
@@ -69,7 +58,7 @@ export async function POST(request: Request) {
   const db = getDb();
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderUuid)).limit(1);
   if (!order) return reply(404, { error: "not_found" });
-  if (order.status === "pending_payment") return reply(200, { ok: true, already: true });
+  if (order.status === "pending_payment") return reply(200, { ok: true, already: true, submissionReference: order.submissionReference });
   if (order.status !== "order_received") return reply(409, { error: "closed" });
 
   const [channel] = await db
@@ -120,7 +109,7 @@ export async function POST(request: Request) {
     const store = getFileStore();
     if (store.remove) await store.remove(fileId).catch(() => console.error("could not remove an orphaned receipt file"));
     // A second tap racing the first: the proof already exists, so treat it as submitted.
-    if (typeof e === "object" && e && "code" in e && (e as { code?: string }).code === "23505") return reply(200, { ok: true, already: true });
+    if (typeof e === "object" && e && "code" in e && (e as { code?: string }).code === "23505") return reply(200, { ok: true, already: true, submissionReference: order.submissionReference });
     console.error("saving payment proof failed");
     return reply(500, { error: "server", message: "Something went wrong. Please try again." });
   }
@@ -130,5 +119,5 @@ export async function POST(request: Request) {
   const queued = outboxId;
   if (queued) after(() => deliverOutbox(queued).then(() => undefined));
 
-  return reply(200, { ok: true });
+  return reply(200, { ok: true, submissionReference: order.submissionReference });
 }

@@ -14,7 +14,7 @@ import { isStoreLocked } from "@/lib/store";
 import { dbLimitStore } from "@/lib/track";
 import { visitorAddress } from "@/lib/visitor";
 import { STORE_CLOSED_MESSAGE } from "@/lib/store-lock";
-import { SINGLE_STICKERS_ON_SALE, STICKER_PACK_TYPE, STICKER_TYPE, isStickerCode, normalizeSelection, selectionProblem } from "@/lib/sticker-pack";
+import { SINGLE_STICKERS_ON_SALE, SINGLE_STICKER_NOTICE, STICKER_PACK_TYPE, STICKER_TYPE, isStickerCode, normalizeSelection, selectionProblem } from "@/lib/sticker-pack";
 
 export type CheckoutState =
   | { ok: true; orderUuid: string }
@@ -99,11 +99,13 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
       : new Set<string>();
 
     const unavailable: string[] = [];
+    let singleSticker = false;
     let packProblem: string | null = null;
     const lines = input.items.map((i) => {
       const p = byId.get(i.productId);
       const sizeOk = p?.sizes.some((s) => s.size === i.size && s.available);
       const singleStickerOff = p?.productType === STICKER_TYPE && !SINGLE_STICKERS_ON_SALE;
+      if (singleStickerOff) singleSticker = true;
       if (!p || !p.active || !sizeOk || singleStickerOff) {
         unavailable.push(p?.name ?? "");
         return null;
@@ -123,6 +125,7 @@ export async function createOrder(_prev: CheckoutState | null, formData: FormDat
       return { productId: p.id, size: i.size, quantity: i.quantity, unitPriceCentavos: p.priceCentavos, selection };
     });
     if (packProblem) return fail(`${packProblem}. Please check the sticker packs in your cart.`, values);
+    if (singleSticker) return fail(SINGLE_STICKER_NOTICE, values);
     if (unavailable.length) {
       const names = [...new Set(unavailable.filter((n) => n !== ""))];
       const which = names.length ? `: ${names.join(", ")}` : "";

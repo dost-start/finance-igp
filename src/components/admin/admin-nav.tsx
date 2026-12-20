@@ -79,7 +79,7 @@ export function AdminNav({ showProducts, version, storeLocked }: { showProducts:
       </ul>
 
       <div>
-        <p className="admin-head px-3 text-[0.7rem] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Manage</p>
+        <p className="admin-head px-3 text-[0.7rem] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">Manage</p>
         <ul className="mt-2 space-y-1">
           <li>
             <NavLink
@@ -120,7 +120,7 @@ export function AdminNav({ showProducts, version, storeLocked }: { showProducts:
               href="/admin/changelog"
               active={on("/admin/changelog")}
               label="Release notes"
-              trailing={<span className={`ml-auto text-xs font-medium ${on("/admin/changelog") ? "text-zinc-950/70" : "text-zinc-400 dark:text-zinc-500"}`}>v{version}</span>}
+              trailing={<span className={`ml-auto text-xs font-medium ${on("/admin/changelog") ? "text-zinc-950/70" : "text-zinc-600 dark:text-zinc-400"}`}>v{version}</span>}
             >
               {ICONS.notes}
             </NavLink>

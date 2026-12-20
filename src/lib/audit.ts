@@ -5,14 +5,18 @@ import type { OrderStatus } from "@/db/schema";
 
 // The audit log screen (PRD FR06.06): who changed what, and when. Every admin write already leaves
 // a row with a short action code; this turns the code and its before/after into plain words.
-export const AUDIT_ACTIONS = ["payment.confirm", "payment.reject", "status.change", "status.correction", "orders.export", "product.update", "product.create", "store.lock", "store.unlock", "launch.update", "backup.run"] as const;
+export const AUDIT_ACTIONS = ["payment.confirm", "payment.reject", "payment.found", "status.change", "status.correction", "receipt.replace", "fulfillment.edit", "fulfillment.batch", "orders.export", "product.update", "product.create", "store.lock", "store.unlock", "launch.update", "backup.run"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_LABEL: Record<AuditAction, string> = {
   "payment.confirm": "Confirmed a payment",
   "payment.reject": "Rejected a payment",
+  "payment.found": "Recorded money found after canceling",
   "status.change": "Changed an order's status",
   "status.correction": "Corrected an order's status",
+  "receipt.replace": "Added a corrected receipt",
+  "fulfillment.edit": "Fixed production or shipping details",
+  "fulfillment.batch": "Set a production batch",
   "orders.export": "Exported orders to CSV",
   "product.update": "Edited a product",
   "product.create": "Added a product",
@@ -46,11 +50,19 @@ export function describeAudit(action: string, before: Json, after: Json): string
       const move = from && to ? `${from} to ${to}` : (to ?? "");
       return [move, why ? `${action === "status.correction" ? "reason" : "note"}: ${why}` : ""].filter(Boolean).join(", ");
     }
+    case "receipt.replace": {
+      const ref = text(after, "reference");
+      return ref ? `Payment Rejected to Pending Payment, new reference ${ref}` : "Payment Rejected to Pending Payment";
+    }
     case "payment.confirm":
       return "Pending Payment to Payment Confirmed";
     case "payment.reject": {
       const why = text(after, "reason");
       return why ? `Reason: ${why}` : "";
+    }
+    case "payment.found": {
+      const centavos = after && typeof after === "object" ? (after as Record<string, unknown>).amountReceivedCentavos : null;
+      return typeof centavos === "number" ? `${formatPeso(centavos)} received, was none` : "";
     }
     case "orders.export": {
       const rows = after && typeof after === "object" ? (after as Record<string, unknown>).rows : null;
@@ -109,6 +121,10 @@ export function auditChanges(action: string, before: Json, after: Json): AuditCh
     if (b.sizes !== undefined && a.sizes !== undefined && sizesText(b.sizes) !== sizesText(a.sizes)) out.push({ label: "Sizes", from: sizesText(b.sizes), to: sizesText(a.sizes) });
     const urls = (v: unknown) => (Array.isArray(v) ? v.map((i) => (i && typeof i === "object" ? (i as { url?: unknown }).url : null)) : null);
     if (urls(b.images) && urls(a.images) && JSON.stringify(urls(b.images)) !== JSON.stringify(urls(a.images))) out.push({ label: "Photos", from: photoCount(b.images), to: photoCount(a.images) });
+  } else if (action === "fulfillment.edit" || action === "fulfillment.batch") {
+    for (const [key, label] of [["productionBatch", "Production batch"], ["courier", "Courier"], ["trackingNumber", "Tracking number"], ["trackingLink", "Tracking link"]] as const) {
+      if ((b[key] ?? null) !== (a[key] ?? null)) out.push({ label, from: text(b, key) ?? "none", to: text(a, key) ?? "none" });
+    }
   } else if (action === "store.lock" || action === "store.unlock") {
     if (typeof b.locked === "boolean" && typeof a.locked === "boolean") out.push({ label: "Store", from: b.locked ? "Locked" : "Open", to: a.locked ? "Locked" : "Open" });
   }

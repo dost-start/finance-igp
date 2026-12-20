@@ -5,13 +5,17 @@ import { PAGE_SIZE, likePattern, statusesForPay, type OrderFilters } from "./ord
 import { PAID_STATUSES, TRACKING, type ShopAuditFilters } from "./shop-audit";
 
 // The same normalising as src/lib/duplicates.ts and normalizeReference: letters and digits only,
-// look-alike characters equal. One reference number used on two orders is flagged on both.
+// look-alike characters equal. One reference number used on two orders is flagged on both, and a receipt that
+// another order replaced still counts. Both are EXISTS checks, so an order is never returned twice.
 const normalizedOther = sql.raw(`translate(upper(regexp_replace(other.reference_number, '[^A-Za-z0-9]', '', 'g')), 'OQDIL', '00011')`);
 const normalizedMine = sql`translate(upper(regexp_replace(${schema.paymentProofs.referenceNumber}, '[^A-Za-z0-9]', '', 'g')), 'OQDIL', '00011')`;
 
 const isDuplicate = sql<boolean>`(
   length(${normalizedMine}) >= 4 and exists (
     select 1 from payment_proofs other
+    where other.order_uuid <> ${schema.paymentProofs.orderUuid} and ${normalizedOther} = ${normalizedMine}
+  ) or length(${normalizedMine}) >= 4 and exists (
+    select 1 from replaced_receipts other
     where other.order_uuid <> ${schema.paymentProofs.orderUuid} and ${normalizedOther} = ${normalizedMine}
   )
 )`;
@@ -26,7 +30,7 @@ function conditions(f: OrderFilters): SQL | undefined {
   if (f.duplicate) parts.push(isDuplicate);
   if (f.q) {
     const p = likePattern(f.q);
-    parts.push(or(ilike(schema.orders.orderId, p), ilike(schema.orders.buyerName, p), ilike(schema.orders.email, p)));
+    parts.push(or(ilike(schema.orders.orderId, p), ilike(schema.orders.submissionReference, p), ilike(schema.orders.buyerName, p), ilike(schema.orders.email, p)));
   }
   return and(...parts);
 }
@@ -108,6 +112,18 @@ export type ExportRow = OrderRow & {
   items: string | null;
   createdAt: Date;
   verifiedBy: string | null;
+  submissionReference: string;
+  replacedReceipts: number;
+  productionBatch: string | null;
+  courier: string | null;
+  trackingNumber: string | null;
+  deliveredAt: Date | null;
+  deliveryNote: string | null;
+  amountReceivedCentavos: number | null;
+  refundCentavos: number | null;
+  refundReason: string | null;
+  payoutReference: string | null;
+  refundedAt: Date | null;
 };
 
 // Every column finance needs in a spreadsheet, for the same filters as the list (no paging).
@@ -129,6 +145,18 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       addressPostal: schema.orders.addressPostal,
       regionCode: schema.orders.regionCode,
       createdAt: schema.orders.createdAt,
+      submissionReference: schema.orders.submissionReference,
+      replacedReceipts: sql<number>`(select count(*)::int from replaced_receipts r where r.order_uuid = ${schema.orders.id})`,
+      productionBatch: schema.orders.productionBatch,
+      courier: schema.orders.courier,
+      trackingNumber: schema.orders.trackingNumber,
+      deliveredAt: schema.orders.deliveredAt,
+      deliveryNote: schema.orders.deliveryNote,
+      amountReceivedCentavos: schema.orders.amountReceivedCentavos,
+      refundCentavos: schema.orders.refundCentavos,
+      refundReason: schema.orders.refundReason,
+      payoutReference: schema.orders.payoutReference,
+      refundedAt: schema.orders.refundedAt,
       verifiedBy: sql<string | null>`(select a.email from admin_accounts a where a.id = ${schema.paymentProofs.verifiedBy})`,
       items: sql<string | null>`(
         select string_agg(p.name || ' (' || case when oi.selection is not null then 'Stickers: ' || (select string_agg(c, ', ' order by c) from jsonb_array_elements_text(oi.selection) c) else oi.size end || ') x' || oi.quantity, '; ' order by p.name)
@@ -205,7 +233,7 @@ function auditConditions(f: ShopAuditFilters): SQL | undefined {
   if (f.duplicate) parts.push(isDuplicate);
   if (f.q) {
     const p = likePattern(f.q);
-    parts.push(or(ilike(schema.orders.orderId, p), ilike(schema.orders.buyerName, p), ilike(schema.orders.email, p), ilike(schema.paymentProofs.referenceNumber, p)));
+    parts.push(or(ilike(schema.orders.orderId, p), ilike(schema.orders.submissionReference, p), ilike(schema.orders.buyerName, p), ilike(schema.orders.email, p), ilike(schema.paymentProofs.referenceNumber, p)));
   }
   return and(...parts);
 }

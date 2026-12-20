@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { Suspense } from "react";
 import { BulkForm } from "@/components/admin/bulk-form";
+import { manilaToday } from "@/lib/fulfillment-input";
 import { OcrBadge, showsOcrBadge } from "@/components/admin/ocr-badge";
 import { SelectAll } from "@/components/admin/select-all";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -12,7 +13,7 @@ import { formatPeso } from "@/lib/money";
 import { OCR_FILTERS, PAGE_SIZE, PAYMENT_STATES, attentionRank, filtersToQuery, hasFilters, parseFilters, type OrderFilters } from "@/lib/order-filters";
 import { listOrders, nextWaitingId, productOptions, waitingSummary, type OrderRow } from "@/lib/order-list";
 import { ORDER_STATUSES } from "@/db/schema";
-import { STATUS_LABEL, generalNextStatuses } from "@/lib/status";
+import { FULFILLMENT_STEPS, STATUS_LABEL, generalNextStatuses } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -61,7 +62,10 @@ function SearchBar({ f, products }: { f: OrderFilters; products: { id: string; n
         <button type="submit" className={primaryButton}>
           Search
         </button>
-        <a href={`/api/admin/orders/export${filtersToQuery(f, { page: 1 })}`} className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800">
+        <Link href="/admin/packing-list" className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800">
+          Packing list
+        </Link>
+        <a href={`/api/admin/orders/export${filtersToQuery(f, { page: 1 })}`} className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800">
           Export CSV
         </a>
       </div>
@@ -187,11 +191,11 @@ function Table({ rows }: { rows: OrderRow[] }) {
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {rows.map((r) => {
             const urgent = attentionRank({ status: r.status, ocr: r.ocrResult, duplicate: r.duplicate }) < 3;
-            const movable = generalNextStatuses(r.status).length > 0;
+            const movable = generalNextStatuses(r.status).some((s) => (FULFILLMENT_STEPS as readonly string[]).includes(s));
             return (
               <tr key={r.id} className={urgent ? "bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-950/30 dark:hover:bg-amber-950/50" : "hover:bg-zinc-50 dark:hover:bg-zinc-900"}>
                 <td className={`border-l-4 px-3 py-3 align-top ${urgent ? "border-amber-400" : "border-transparent"}`}>
-                  <input type="checkbox" name="ids" value={r.id} disabled={!movable} aria-label={movable ? `Select ${r.orderId}` : `${r.orderId}: ${lockedReason(r.status)}`} title={movable ? undefined : lockedReason(r.status)} className="size-4 disabled:cursor-not-allowed" />
+                  <input type="checkbox" name="ids" value={r.id} data-order-id={r.orderId} disabled={!movable} aria-label={movable ? `Select ${r.orderId}` : `${r.orderId}: ${lockedReason(r.status)}`} title={movable ? undefined : lockedReason(r.status)} className="size-4 disabled:cursor-not-allowed" />
                 </td>
                 <td className="px-3 py-3 align-top font-mono">
                   <Link href={`/admin/orders/${r.id}`} className="underline underline-offset-4">
@@ -333,7 +337,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin">["sea
         <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{hasFilters(f) ? "No orders match these filters." : "No orders yet."}</p>
       ) : (
         <div className="mt-3">
-          <BulkForm>
+          <BulkForm today={manilaToday()}>
             <Table rows={rows} />
           </BulkForm>
           <Pager f={f} total={total} />

@@ -11,13 +11,16 @@ import { requireAdmin, writeAudit } from "@/lib/admin";
 import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
 import { EMAIL_2, EMAIL_9, deliverOutbox, queueEmail, requeueConfirmation, retryNow } from "@/lib/email/outbox";
-import { REJECT_REASONS, STATUS_EMAIL_STATUSES, cleanNote, rejectionDeadline, type RejectReason } from "@/lib/email/templates";
-import { changeStatus, correctStatus, sendStatusEmails, type ChangedOrder } from "@/lib/status-change";
-import { canTransition, STATUS_LABEL } from "@/lib/status";
+import { REJECT_REASONS, cleanNote, rejectionDeadline, type RejectReason } from "@/lib/email/templates";
+import { changeStatus, correctStatus, recordMoneyFound, sendStatusEmails } from "@/lib/status-change";
+import { canTransition } from "@/lib/status";
+import { parseManilaDate, parsePesos } from "@/lib/money";
+import type { OrderDetails } from "@/lib/order-details";
 import { PAID_STATUSES } from "@/lib/shop-audit";
 import { mintTrackingToken } from "@/lib/tracking";
 
 const uuid = z.uuid();
+const BULK_MAX = 100;
 
 // After a review, jump to the oldest order still waiting, so finance can work through the queue.
 async function nextPendingId(excludeId: string): Promise<string | null> {
@@ -112,22 +115,65 @@ export async function rejectPayment(orderUuid: string, formData: FormData) {
   await goNext("rejected", orderUuid);
 }
 
-// One step forward after confirmation (production, shipping, received, cancel and the refund steps).
-// Finance can add a note: it is saved in the order's history and printed in the buyer's email.
-export async function setOrderStatus(orderUuid: string, to: OrderStatus, formData: FormData) {
+export type MoneyFormState = { error: string | null };
+
+const MONEY_FIELDS = ["reason", "received", "amount", "refundAmount", "refundReason", "payoutReference", "refundedOn"] as const;
+
+// Cancel, Refund in Process and Refund Successful. Each form sends its own details; changeStatus checks them
+// against src/lib/order-details.ts. A problem is returned and shown beside the form.
+export async function submitMoneyStatus(orderUuid: string, to: OrderStatus, _prev: MoneyFormState, formData: FormData): Promise<MoneyFormState> {
   const admin = await requireAdmin();
   if (!uuid.safeParse(orderUuid).success) redirect("/admin");
-  const note = String(formData.get("note") ?? "");
-  if (to === "canceled" && !cleanNote(note)) redirect(`/admin/orders/${orderUuid}?notice=cancel_reason`);
-  await emailRoomOrRedirect(orderUuid);
+  const values: Record<string, string> = {};
+  for (const k of MONEY_FIELDS) values[k] = String(formData.get(k) ?? "");
+  const fail = (error: string): MoneyFormState => ({ error });
 
-  const result = await changeStatus(admin, orderUuid, to, note);
+  let note: string | null = null;
+  const details: OrderDetails = {};
+  if (to === "canceled") {
+    note = values.reason;
+    if (!cleanNote(note)) return fail("Add the reason for canceling. The buyer reads it in the email.");
+    if (values.received === "no") details.amountReceivedCentavos = 0;
+    else if (values.received === "yes") {
+      const centavos = parsePesos(values.amount);
+      if (centavos === null || centavos <= 0) return fail("Enter the amount received in pesos, like 990 or 990.50. If no money came in, choose No.");
+      details.amountReceivedCentavos = centavos;
+    } else return fail("Say whether any money was received for this order.");
+  } else if (to === "refund_in_process") {
+    const centavos = parsePesos(values.refundAmount);
+    if (centavos === null || centavos <= 0) return fail("Enter the refund amount in pesos, like 990 or 990.50.");
+    details.refundCentavos = centavos;
+    details.refundReason = cleanNote(values.refundReason);
+  } else if (to === "refund_successful") {
+    details.payoutReference = values.payoutReference.trim().slice(0, 100) || null;
+    const when = parseManilaDate(values.refundedOn);
+    if (!when.ok) return fail(when.reason === "future" ? "The date sent cannot be in the future." : "Add the date the refund was sent.");
+    details.refundedAt = when.date;
+  } else {
+    return fail("This step is not a cancel or refund.");
+  }
+
+  const room = checkBudget(await emailBudget(), 1);
+  if (!room.ok) return fail(room.message);
+
+  const result = await changeStatus(admin, orderUuid, to, note, details);
   if (!result.ok) {
     if (result.reason === "missing") redirect("/admin");
+    if (result.reason === "details") return fail(result.message);
     stale(orderUuid);
   }
   after(() => sendStatusEmails([result.order]));
   redirect(`/admin/orders/${orderUuid}?done=status`);
+}
+
+// Money found after an order was canceled as "no money received": records the amount, which opens the refund steps.
+export async function recordFoundMoney(orderUuid: string, _prev: MoneyFormState, formData: FormData): Promise<MoneyFormState> {
+  const admin = await requireAdmin();
+  if (!uuid.safeParse(orderUuid).success) redirect("/admin");
+  const centavos = parsePesos(String(formData.get("amount") ?? ""));
+  if (centavos === null || centavos <= 0) return { error: "Enter the amount found in pesos, like 990 or 990.50." };
+  if (!(await recordMoneyFound(admin, orderUuid, centavos))) stale(orderUuid);
+  redirect(`/admin/orders/${orderUuid}?done=money`);
 }
 
 // Fix a wrong status. Needs a reason, is recorded, and sends no email.
@@ -142,52 +188,6 @@ export async function correctOrderStatus(orderUuid: string, formData: FormData) 
     stale(orderUuid);
   }
   redirect(`/admin/orders/${orderUuid}?done=corrected`);
-}
-
-export type BulkState = { ok: boolean; message: string; skipped?: string[] } | null;
-
-const BULK_MAX = 100;
-const BULK_TARGETS: readonly string[] = STATUS_EMAIL_STATUSES;
-
-// Move many selected orders to the same next status. Each order is checked on its own: one that
-// cannot make that move (wrong current status) is skipped and listed, the rest go through. Every
-// buyer gets the email for the new status, with the same optional note.
-export async function bulkSetStatus(_prev: BulkState, formData: FormData): Promise<BulkState> {
-  const admin = await requireAdmin();
-  const ids = [...new Set(formData.getAll("ids").map(String))];
-  const to = String(formData.get("to") ?? "");
-  const note = String(formData.get("note") ?? "");
-
-  if (ids.length === 0) return { ok: false, message: "Select at least one order first." };
-  if (ids.length > BULK_MAX) return { ok: false, message: `Select at most ${BULK_MAX} orders at a time.` };
-  if (!ids.every((id) => uuid.safeParse(id).success)) return { ok: false, message: "Something was wrong with the selection. Reload the page and try again." };
-  if (!BULK_TARGETS.includes(to)) return { ok: false, message: "Choose the status to move the orders to." };
-  if (to === "canceled" && !cleanNote(note)) return { ok: false, message: "Add the reason for canceling: the buyers see it in their email." };
-  const room = checkBudget(await emailBudget(), ids.length);
-  if (!room.ok) return { ok: false, message: room.message };
-
-  const changed: ChangedOrder[] = [];
-  const skipped: string[] = [];
-  for (const id of ids) {
-    // One order failing (a lost connection, a bad row) must not stop the rest or hide what already moved.
-    let r: Awaited<ReturnType<typeof changeStatus>>;
-    try {
-      r = await changeStatus(admin, id, to as OrderStatus, note);
-    } catch {
-      console.error("bulk status change failed for one order");
-      skipped.push("An order could not be changed because of an error. Try it again on its own page");
-      continue;
-    }
-    if (r.ok) changed.push(r.order);
-    else if (r.reason === "not_allowed") skipped.push(`${r.orderId} is ${STATUS_LABEL[r.from]}, which cannot move to ${STATUS_LABEL[to as OrderStatus]}`);
-    else skipped.push("An order in the selection no longer exists");
-  }
-  if (changed.length > 0) after(() => sendStatusEmails(changed));
-  revalidatePath("/admin");
-
-  const label = STATUS_LABEL[to as OrderStatus];
-  const head = changed.length > 0 ? `${changed.length} ${changed.length === 1 ? "order" : "orders"} moved to ${label}. Buyers are being emailed.` : "No orders were changed.";
-  return { ok: changed.length > 0, message: skipped.length > 0 ? `${head} ${skipped.length} skipped.` : head, skipped };
 }
 
 // Resend confirmation: for a buyer whose Email 2 never arrived (or who lost it). Only the tracking

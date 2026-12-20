@@ -45,7 +45,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
                 active ? "bg-zinc-950 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 hover:bg-white hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
               }`}
             >
-              {c.label} <span className={active ? "opacity-70" : "text-zinc-400"}>{c.count}</span>
+              {c.label} <span className={active ? "opacity-70" : "text-zinc-600 dark:text-zinc-400"}>{c.count}</span>
             </Link>
           );
         })}
@@ -70,7 +70,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
             <tbody key={c.id} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               <tr>
                 <th colSpan={5} scope="colgroup" className="bg-zinc-50 px-3 py-2 text-left text-xs font-bold tracking-wide text-zinc-600 uppercase dark:bg-zinc-950 dark:text-zinc-300">
-                  {c.label} <span className="font-medium text-zinc-400">({c.rows.length})</span>
+                  {c.label} <span className="font-medium text-zinc-600 dark:text-zinc-400">({c.rows.length})</span>
                 </th>
               </tr>
               {c.rows.map((p) => (

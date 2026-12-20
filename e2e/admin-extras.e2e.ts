@@ -21,7 +21,7 @@ let storeRowExisted = true;
 test.beforeAll(async () => {
   storeRowExisted = (await sql`select 1 from store_settings where key = 'store_locked'`).length > 0;
   await sql`insert into admin_accounts (name, email, role, active) values ('E2E finance', ${FINANCE}, 'finance', true), ('E2E tech', ${TECH}, 'tech', true)`;
-  await sql`insert into products (slug, name, product_type, price_centavos, sizes, images, active, sort_order) values (${SLUG}, 'E2E Product', 'sticker', 5000, '[{"size":"One size","available":true}]'::jsonb, '[]'::jsonb, false, 9999)`;
+  await sql`insert into products (slug, name, product_type, price_centavos, sizes, images, active, sort_order) values (${SLUG}, 'E2E Product', 'pin', 5000, '[{"size":"One size","available":true}]'::jsonb, '[]'::jsonb, false, 9999)`;
   await sql`delete from orders where id = ${ORDER_UUID}`;
   await sql`insert into orders (id, order_id, region_code, buyer_name, university, university_address, home_address_link, home_landmark, contact_number, contact_last4, email, total_centavos, status) values (${ORDER_UUID}, 'R13999971', '13', 'E2E Extras', 'U', 'addr', 'https://maps.google.com/x', 'lm', '09171234567', '4567', ${BUYER}, 5000, 'order_received')`;
 });
@@ -45,7 +45,6 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   // 1. Finance: sees the audit log, not the product editor.
   await signInAdmin(context, FINANCE);
   await page.goto("/admin");
-  await page.getByRole("button", { name: "More" }).click(); // the logs live in the More menu
   await expect(page.getByRole("link", { name: "Audit log" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Products" })).toHaveCount(0);
   await page.goto("/admin/products");
@@ -56,7 +55,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
 
   // 2. Open store: the pay page shows the payment form, the checkout is a form, no banner.
   await page.goto(`/pay/${ORDER_UUID}`);
-  await expect(page.getByLabel("Reference number")).toBeVisible();
+  await expect(page.getByRole("button", { name: "I have paid" })).toBeVisible();
 
   // A buyer has the checkout form open (filled in) when finance closes the store.
   const buyer = await context.browser()!.newContext();
@@ -71,6 +70,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   // 3. Finance closes the store (Store settings, from the pill in the header).
   await page.goto("/admin/settings");
   await expect(page.getByRole("heading", { name: "The store is open" })).toBeVisible();
+  page.once("dialog", (d) => void d.accept()); // "Close the store?"
   await page.getByRole("button", { name: "Close the store" }).click();
   await expect(page.getByText("The store is closed. Buyers cannot place orders or send payments until you reopen it.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "The store is CLOSED" })).toBeVisible();
@@ -85,7 +85,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   //    The pay page and the receipt upload are closed too.
   await page.goto(`/pay/${ORDER_UUID}`);
   await expect(page.getByText("The store is closed for now", { exact: true })).toBeVisible(); // the notice title that replaces the form
-  await expect(page.getByLabel("Reference number")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "I have paid" })).toHaveCount(0);
   const upload = await page.request.post("/api/receipt", { multipart: { orderUuid: ORDER_UUID, channel: "gcash", reference: "ABC1234567", receipt: { name: "r.png", mimeType: "image/png", buffer: Buffer.from("x") } } });
   expect(upload.status()).toBe(423);
   expect((await upload.json()).error).toBe("store_closed");
@@ -106,7 +106,7 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   await page.getByRole("button", { name: "Reopen the store" }).click();
   await expect(page.getByText("The store is open again.")).toBeVisible();
   await page.goto(`/pay/${ORDER_UUID}`);
-  await expect(page.getByLabel("Reference number")).toBeVisible();
+  await expect(page.getByRole("button", { name: "I have paid" })).toBeVisible();
   await buyer.close();
 
   // 5. Tech: the product editor.
@@ -120,20 +120,20 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
 
   //    A bad price and a duplicate size are explained, and nothing is saved.
   await page.getByLabel("Price in pesos").fill("free");
-  await page.getByRole("button", { name: "Save product" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Enter a price in pesos")).toBeVisible();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("E2E Product"); // what was typed is kept
+  await expect(page.getByLabel("Product name")).toHaveValue("E2E Product"); // what was typed is kept
   const [untouched] = await sql`select price_centavos, active from products where slug = ${SLUG}`;
   expect(untouched.price_centavos).toBe(5000);
 
   //    A good edit: new name, price and sizes, put on sale.
-  await page.getByLabel("Name", { exact: true }).fill("E2E Edited Product");
+  await page.getByLabel("Product name").fill("E2E Edited Product");
   await page.getByLabel("Price in pesos").fill("123.45");
-  await page.getByRole("button", { name: "Add a size" }).click();
-  await page.getByLabel("Size name 2").fill("Large");
-  await page.getByLabel("Available").nth(1).uncheck(); // Large shows as sold out
-  await page.getByLabel("On sale").check();
-  await page.getByRole("button", { name: "Save product" }).click();
+  await page.getByLabel("Another size").fill("Large");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /^Size Large: available/ }).click(); // Large shows as sold out
+  await page.getByRole("checkbox", { name: /Hidden from the shop/ }).check({ force: true });
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved “E2E Edited Product”.")).toBeVisible();
   const [edited] = await sql`select name, price_centavos, active, sizes from products where slug = ${SLUG}`;
   expect(edited.name).toBe("E2E Edited Product");
@@ -149,8 +149,8 @@ test("finance and tech: audit log, product editor and the store lock", async ({ 
   //    Hide it again: it leaves the shop.
   await page.goto("/admin/products");
   await page.locator("tr", { hasText: "E2E Edited Product" }).getByRole("link", { name: "Edit" }).click();
-  await page.getByLabel("On sale").uncheck();
-  await page.getByRole("button", { name: "Save product" }).click();
+  await page.getByRole("checkbox", { name: /On sale/ }).uncheck({ force: true });
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved “E2E Edited Product”.")).toBeVisible();
   await page.goto("/");
   await expect(page.getByText("E2E Edited Product")).toHaveCount(0);

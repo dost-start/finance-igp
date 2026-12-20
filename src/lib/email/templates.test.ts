@@ -141,6 +141,39 @@ describe("Emails 3 to 8 (status updates)", () => {
     expect(text).toContain("Near the chapel");
   });
 
+  describe("fulfillment details", () => {
+    const items = [
+      { name: "Tee", size: "M", quantity: 2 },
+      { name: "Sticker Pack", size: "One size", quantity: 1, selection: ["ST02", "ST01", "ST03", "ST04", "ST05"] },
+    ];
+    const full = { ...base, items, productionBatch: "Batch 2", courier: "J&T", trackingNumber: "JT123", trackingLink: "https://jt.example/t/JT123" };
+    const run = (s: (typeof STATUS_EMAIL_STATUSES)[number], d: object) => renderStatusEmail(s, d as typeof base, form, config).content.text;
+
+    it("email 3 lists the items and the batch only when set", () => {
+      const t = run("in_production", full);
+      expect(t).toContain("Our team started production on these items from your START: COLLECTIONS order:\n- 2 x Tee (Size: M)\n- 1 x Sticker Pack (Stickers: ST01, ST02, ST03, ST04, ST05)\n");
+      expect(t).toContain("Order Status: In Production\nProduction Batch: Batch 2\n");
+      expect(run("in_production", { ...full, productionBatch: null })).not.toContain("Production Batch");
+    });
+    it("email 3 keeps the old sentence when there are no items", () => {
+      expect(run("in_production", base)).toContain("Our team started production on your START: COLLECTIONS order.");
+      expect(run("in_production", { ...base, items: [] })).not.toContain("these items");
+    });
+    it("email 4 shows courier, number, link and items, leaving out what is missing", () => {
+      const t = run("out_for_shipping", full);
+      expect(t).toContain("Order ID: R13000001\nCourier: J&T\nTracking Number: JT123\nCourier Tracking Link: https://jt.example/t/JT123\n");
+      expect(t).toContain("Items Sent:\n- 2 x Tee (Size: M)");
+      const old = run("out_for_shipping", base);
+      for (const w of ["Courier:", "Tracking Number:", "Courier Tracking Link:", "Items Sent:", "undefined", "null"]) expect(old).not.toContain(w);
+      expect(run("out_for_shipping", { ...full, trackingLink: null })).not.toContain("Courier Tracking Link");
+    });
+    it("email 5 has the new help line and never the delivery note", () => {
+      const t = run("received_successfully", { ...full, deliveryNote: "Rider photo", deliveredAt: new Date() });
+      expect(t).toContain(`Is an item missing or incorrect? Report it through the merch ticket form within 2 days, with your Order ID: ${form}`);
+      expect(t).not.toContain("Rider photo");
+    });
+  });
+
   it("uses the note as the cancellation reason, with a fallback", () => {
     expect(render("canceled", "Out of stock").content.text).toContain("Reason for Cancellation: Out of stock");
     expect(render("canceled").content.text).toContain("Reason for Cancellation: Canceled by the finance team");
@@ -186,5 +219,82 @@ describe("STATUS_TEMPLATE", () => {
       );
       expect(STATUS_TEMPLATE[status]).toBe(template);
     }
+  });
+});
+
+describe("1.2.0 payment emails", () => {
+  const base = {
+    buyerName: "Juan",
+    orderId: "R13000001",
+    submissionReference: "SR-1A2B3C4D",
+    totalCentavos: 99000,
+    universityAddress: "QC",
+    homeAddress: "x",
+    homeLandmark: "y",
+    at: new Date("2026-12-20T04:00:00Z"),
+  };
+  const config = { siteUrl: "https://shop.example", refundTimeframe: "5 to 7 business days" };
+  const form = "https://forms.example/ticket";
+  const render = (s: Parameters<typeof renderStatusEmail>[0], extra: object = {}) => renderStatusEmail(s, { ...base, ...extra }, form, config).content;
+
+  it("Email 1 shows the Submission Reference above the summary, never an Order ID", () => {
+    const { text } = renderEmail1({ ...data, submissionReference: "SR-1A2B3C4D" }, form);
+    expect(text.indexOf("Submission Reference: SR-1A2B3C4D")).toBeGreaterThan(-1);
+    expect(text.indexOf("Submission Reference")).toBeLessThan(text.indexOf("Order Summary"));
+    expect(text).toContain("Use this reference if you have questions before your payment is verified. It is not your Order ID and cannot be used for tracking.");
+    expect(text).not.toMatch(/Order ID:/i);
+  });
+
+  it("Email 9 shows the reference, the new step 2 and the no-second-payment line", () => {
+    const { text } = renderEmail9({ buyerName: "Juan", submissionReference: "SR-1A2B3C4D", reason: "Unreadable receipt", deadline: new Date() }, form);
+    expect(text.indexOf("Submission Reference: SR-1A2B3C4D")).toBeLessThan(text.indexOf("Reason for Rejection"));
+    expect(text).toContain("2. Enter your Submission Reference, and the full name, email address, and contact number from your order.");
+    expect(text).toContain("Please do not send a second payment unless our finance team asks you to.");
+  });
+
+  it("Email 6 with money received keeps the Order ID and the new step 1", () => {
+    const { text } = render("canceled", { amountReceivedCentavos: 99000, note: "Out of stock" });
+    expect(text).toContain("Order ID: R13000001");
+    expect(text).toContain("1. Our finance team will review your payment record and the amount to be refunded, then send a separate email with your refund details.");
+  });
+
+  it("Email 6 canceled before confirmation prints the Submission Reference, not the Order ID", () => {
+    const { text } = render("canceled", { amountReceivedCentavos: 99000, orderIdKnown: false, note: "Out of stock" });
+    expect(text).toContain("Submission Reference: SR-1A2B3C4D");
+    expect(text).not.toContain("R13000001");
+    expect(text).toContain("with your Submission Reference: ");
+  });
+
+  it("Email 6 with no money received has no Order ID and no refund wording", () => {
+    const { subject, text } = render("canceled", { amountReceivedCentavos: 0, note: "Never paid" });
+    expect(subject).toBe("START: COLLECTIONS - Order Canceled");
+    expect(text).toContain("Your START: COLLECTIONS order was canceled.");
+    expect(text).toContain("Submission Reference: SR-1A2B3C4D");
+    expect(text).toContain("Reason for Cancellation: Never paid");
+    expect(text).toContain(`We have no record of a payment received for this order. If you did send a payment, contact us through the merch ticket form with your Submission Reference and receipt: ${form}`);
+    expect(text).toContain("You can place a new order any time at https://shop.example.");
+    expect(text).not.toContain("R13000001");
+    expect(text).not.toMatch(/Order ID|refund/i);
+  });
+
+  it("Email 7 shows the approved amount and why it is lower", () => {
+    const lower = render("refund_in_process", { amountReceivedCentavos: 99000, refundCentavos: 90000, refundReason: "Shipping kept" }).text;
+    expect(lower).toContain("Refund Amount: ₱900");
+    expect(lower).toContain("Reason for Adjusted Amount: Shipping kept");
+    const full = render("refund_in_process", { amountReceivedCentavos: 99000, refundCentavos: 99000 }).text;
+    expect(full).toContain("Refund Amount: ₱990");
+    expect(full).not.toContain("Adjusted");
+  });
+
+  it("Email 7 on an order from before amounts were asked compares with the order total", () => {
+    const text = render("refund_in_process", { amountReceivedCentavos: null, refundCentavos: 50000, refundReason: "Partial" }).text;
+    expect(text).toContain("Reason for Adjusted Amount: Partial");
+  });
+
+  it("Email 8 shows amount sent, payout reference and the recorded date", () => {
+    const { text } = render("refund_successful", { refundCentavos: 90000, payoutReference: "GC-9981", refundedAt: new Date("2026-12-18T00:00:00+08:00") });
+    expect(text).toContain("Amount Sent: ₱900");
+    expect(text.indexOf("Payout Reference: GC-9981")).toBe(text.indexOf("Amount Sent") + "Amount Sent: ₱900\n".length);
+    expect(text).toContain("Date Sent: December 18, 2026");
   });
 });

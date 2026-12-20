@@ -9,7 +9,7 @@ import { startReading, type ReceiptReader } from "@/lib/ocr/client";
 import { buildReading } from "@/lib/ocr/reading";
 
 type Channel = { key: string; label: string; hasQr: boolean };
-type Props = { orderUuid: string; totalCentavos: number; channels: Channel[]; alreadySubmitted: boolean };
+type Props = { orderUuid: string; totalCentavos: number; channels: Channel[]; alreadySubmitted: boolean; submissionReference: string };
 type Phase = "idle" | "working" | "done" | "error";
 
 export const SUBMITTED_MESSAGE = "Your Order & Tracking ID will be sent once your payment has been finalized by the Finance Team.";
@@ -90,7 +90,7 @@ function Check({ className = "size-5" }: { className?: string }) {
 }
 
 // What happens after the receipt is in: shown once, and again if the buyer comes back to this page.
-function Received() {
+function Received({ submissionReference }: { submissionReference: string }) {
   const next = [
     ["Finance checks your payment", "By hand, within 24-48 hours."],
     ["You get your Order ID", "It is emailed to you once the payment is confirmed."],
@@ -113,6 +113,11 @@ function Received() {
             <p className="mt-4 max-w-md rounded-2xl bg-white/90 px-4 py-3 text-[0.95rem] font-medium leading-6 text-zinc-800 shadow-[0_10px_24px_-14px_rgb(0_40_90/0.6)]">
               Your <strong className="font-bold text-zinc-950">Order &amp; Tracking ID</strong> will be sent once your payment has been finalized by the Finance Team.
             </p>
+            <div className="mt-3 max-w-md rounded-2xl bg-white/90 px-4 py-3 text-[0.95rem] leading-6 text-zinc-800 shadow-[0_10px_24px_-14px_rgb(0_40_90/0.6)]">
+              <p className="text-xs font-bold uppercase tracking-wider text-zinc-600">Submission Reference</p>
+              <p className="font-mono text-lg font-bold text-zinc-950">{submissionReference}</p>
+              <p className="mt-1 text-sm">Use this reference if you have questions before your payment is verified. It is not your Order ID and cannot be used for tracking.</p>
+            </div>
           </div>
           <Image src="/brand/nova-yellow.webp" alt="" width={900} height={876} unoptimized className="shop-float mx-auto h-auto w-28 drop-shadow-xl sm:w-40" />
         </div>
@@ -147,7 +152,8 @@ function Received() {
   );
 }
 
-export function PaymentForm({ orderUuid, totalCentavos, channels, alreadySubmitted }: Props) {
+export function PaymentForm({ orderUuid, totalCentavos, channels, alreadySubmitted, submissionReference }: Props) {
+  const [reference_, setReference_] = useState(submissionReference);
   const [step, setStep] = useState(1);
   const [leaving, setLeaving] = useState(false);
   const [channel, setChannel] = useState(channels[0]?.key ?? "");
@@ -238,7 +244,7 @@ export function PaymentForm({ orderUuid, totalCentavos, channels, alreadySubmitt
     }
   }
 
-  if (phase === "done") return <Received />;
+  if (phase === "done") return <Received submissionReference={reference_} />;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -280,8 +286,9 @@ export function PaymentForm({ orderUuid, totalCentavos, channels, alreadySubmitt
       fd.set("receipt", new File([blob], "receipt.jpg", { type: "image/jpeg" }));
 
       const res = await fetch("/api/receipt", { method: "POST", body: fd });
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; submissionReference?: string };
       if (!res.ok || !json.ok) throw new Error(json.message ?? "Something went wrong. Please try again.");
+      if (json.submissionReference) setReference_(json.submissionReference);
       setPhase("done");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");

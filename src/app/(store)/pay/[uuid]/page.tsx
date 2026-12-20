@@ -19,7 +19,7 @@ async function Payment({ params }: { params: PageProps<"/pay/[uuid]">["params"] 
 
   const db = getDb();
   const [order] = await db
-    .select({ total: schema.orders.totalCentavos, status: schema.orders.status })
+    .select({ total: schema.orders.totalCentavos, status: schema.orders.status, submissionReference: schema.orders.submissionReference })
     .from(schema.orders)
     .where(eq(schema.orders.id, uuid))
     .limit(1);
@@ -48,7 +48,7 @@ async function Payment({ params }: { params: PageProps<"/pay/[uuid]">["params"] 
     .where(eq(schema.paymentChannels.active, true))
     .orderBy(asc(schema.paymentChannels.sortOrder));
 
-  return <PaymentForm orderUuid={uuid} totalCentavos={order.total} channels={channels} alreadySubmitted={order.status === "pending_payment"} />;
+  return <PaymentForm orderUuid={uuid} totalCentavos={order.total} channels={channels} alreadySubmitted={order.status === "pending_payment"} submissionReference={order.submissionReference} />;
 }
 
 export default function PayPage({ params }: PageProps<"/pay/[uuid]">) {

@@ -16,11 +16,11 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const NEXT: Record<OrderStatus, readonly OrderStatus[]> = {
-  order_received: ["pending_payment"],
-  pending_payment: ["payment_confirmation", "payment_rejected"],
-  payment_rejected: ["pending_payment"], // after the buyer sends a new receipt through the ticket form
-  payment_confirmation: ["in_production", "canceled"], // Canceled only applies once payment was confirmed
-  in_production: ["out_for_shipping"],
+  order_received: ["pending_payment", "canceled"],
+  pending_payment: ["payment_confirmation", "payment_rejected", "canceled"],
+  payment_rejected: ["pending_payment", "canceled"], // back to review once finance attaches the corrected receipt
+  payment_confirmation: ["in_production", "canceled"],
+  in_production: ["out_for_shipping", "canceled"], // an order can be canceled any time before it ships
   out_for_shipping: ["received_successfully"],
   received_successfully: [],
   canceled: ["refund_in_process"],
@@ -33,7 +33,16 @@ export const canTransition = (from: OrderStatus, to: OrderStatus): boolean => NE
 
 // Confirm and reject have their own review actions, so the generic status control skips them.
 const REVIEW_ONLY: readonly OrderStatus[] = ["order_received", "pending_payment", "payment_confirmation", "payment_rejected"];
-export const generalNextStatuses = (from: OrderStatus): readonly OrderStatus[] => NEXT[from].filter((s) => !REVIEW_ONLY.includes(s));
+// A canceled order that never had money received (0) has nothing to refund. Null means nobody was asked, which only
+// happens on orders canceled before release 1.2.0, when canceling needed a confirmed payment.
+export const nothingToRefund = (from: OrderStatus, amountReceivedCentavos: number | null): boolean => from === "canceled" && amountReceivedCentavos === 0;
+
+export const generalNextStatuses = (from: OrderStatus, amountReceivedCentavos: number | null = null): readonly OrderStatus[] =>
+  nothingToRefund(from, amountReceivedCentavos) ? [] : NEXT[from].filter((s) => !REVIEW_ONLY.includes(s));
+
+// The two kinds of step after review, each with its own form on the order page.
+export const FULFILLMENT_STEPS = ["in_production", "out_for_shipping", "received_successfully"] as const satisfies readonly OrderStatus[];
+export const MONEY_STEPS = ["canceled", "refund_in_process", "refund_successful"] as const satisfies readonly OrderStatus[];
 
 // Buyers see statuses from Payment Confirmed onward; Order Received and Pending Payment are internal.
 export const isBuyerVisible = (s: OrderStatus): boolean => !["order_received", "pending_payment"].includes(s);
@@ -45,11 +54,12 @@ export const isBuyerVisible = (s: OrderStatus): boolean => !["order_received", "
 const DELIVERY_LINE: readonly OrderStatus[] = ["payment_confirmation", "in_production", "out_for_shipping", "received_successfully"];
 const REFUND_LINE: readonly OrderStatus[] = ["canceled", "refund_in_process", "refund_successful"];
 
-export const correctionTargets = (from: OrderStatus): readonly OrderStatus[] => {
+export const correctionTargets = (from: OrderStatus, amountReceivedCentavos: number | null = null): readonly OrderStatus[] => {
+  if (nothingToRefund(from, amountReceivedCentavos)) return [];
   const line = [DELIVERY_LINE, REFUND_LINE].find((l) => l.includes(from));
   return line ? line.filter((s) => s !== from) : [];
 };
-export const canCorrect = (from: OrderStatus, to: OrderStatus): boolean => correctionTargets(from).includes(to);
+export const canCorrect = (from: OrderStatus, to: OrderStatus, amountReceivedCentavos: number | null = null): boolean => correctionTargets(from, amountReceivedCentavos).includes(to);
 
 // The dated progress list a buyer sees. After a correction an order may have visited a status that no
 // longer applies (shipped by mistake, then put back to In Production), so the list keeps only steps up
