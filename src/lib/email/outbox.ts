@@ -116,6 +116,8 @@ async function render(template: string, order: Order, params: OutboxParams, toke
         note: params.note ?? null,
         at: params.at ? new Date(params.at) : new Date(),
         submissionReference: order.submissionReference,
+        // The Order ID is first given in Email 2, with the tracking link. Before that the buyer only knows the reference.
+        orderIdKnown: Boolean(order.trackingTokenHash),
         items: await itemsFor(order.id),
         productionBatch: order.productionBatch,
         courier: order.courier,

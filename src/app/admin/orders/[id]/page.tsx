@@ -39,8 +39,6 @@ export const metadata: Metadata = { title: "Review order" };
 const NOTICE: Record<string, string> = {
   changed: "Someone else changed this order first. Nothing was saved.",
   reason: "Choose a reason before rejecting.",
-  cancel_reason: "Add the reason for canceling. The buyer reads it in the email.",
-  details: "Some details are missing, so nothing was saved. Fill in the form and try again.",
   correction_reason: "Say what went wrong before saving a correction.",
   resend_not_allowed: "A confirmation can only be resent for an order whose payment was confirmed.",
 };

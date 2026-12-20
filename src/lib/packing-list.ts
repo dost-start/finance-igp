@@ -26,6 +26,9 @@ export const PACKING_LIMIT = 300;
 export type PackingLine = { code: string | null; name: string; size: string; quantity: number; selection?: string[] | null };
 export type TotalRow = { code: string | null; name: string; size: string; quantity: number };
 
+const SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
+const sizeRank = (size: string): number => (SIZES.indexOf(size) + 1) || SIZES.length + 1;
+
 // What the supplier needs: how many of each product and size across every listed order.
 export function packingTotals(orders: readonly { items: readonly PackingLine[] }[]): TotalRow[] {
   const map = new Map<string, TotalRow>();
@@ -36,5 +39,5 @@ export function packingTotals(orders: readonly { items: readonly PackingLine[] }
       if (row) row.quantity += i.quantity;
       else map.set(key, { code: i.code, name: i.name, size: i.size, quantity: i.quantity });
     }
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name) || a.size.localeCompare(b.size, undefined, { numeric: true }));
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name) || sizeRank(a.size) - sizeRank(b.size) || a.size.localeCompare(b.size));
 }

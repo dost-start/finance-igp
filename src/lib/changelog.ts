@@ -11,6 +11,25 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.0",
+    date: "2026-12-20",
+    title: "Sticker sheets, size guide, corrected receipts, shipping details and refunds",
+    changes: [
+      { kind: "added", text: "Stickers come as three A4 sheets at ₱30 each: START Squad, Debug Mode and The Mini Mix. Each page lists the designs on the sheet." },
+      { kind: "added", text: "Shirts and jackets have a size guide in PH sizes, showing the flat width and the chest around." },
+      { kind: "added", text: "Buyers get a Submission Reference after they send their receipt, to use in questions before their payment is verified. It is not an Order ID and does not work for tracking. Finance can search by it." },
+      { kind: "added", text: "Finance can add the corrected receipt of a rejected order, which puts it back in review. Earlier receipts are kept, and the reused-reference warning checks them too." },
+      { kind: "added", text: "Orders record the production batch, courier, tracking number, and how and when delivery was confirmed. Buyers see the courier and tracking number in the email and on the tracking page." },
+      { kind: "added", text: "A printable packing list shows each order's items and delivery address, with totals per product and size for the supplier." },
+      { kind: "added", text: "Refunds record the amount, the payout reference and the date sent. A lower refund needs a reason, which the buyer sees." },
+      { kind: "changed", text: "An order can be canceled any time before it ships. Finance says whether money was received; if none was, there are no refund steps and the email does not mention a refund." },
+      { kind: "changed", text: "The shop follows the device's light or dark setting until the visitor picks one." },
+      { kind: "changed", text: "The orders CSV has new columns at the end for the Submission Reference, production, shipping, delivery and refund details." },
+      { kind: "changed", text: "Canceling and refunds are done one order at a time, because each needs its own answers." },
+      { kind: "removed", text: "Single stickers are no longer sold. One left in a cart shows a message asking the buyer to remove it. Past orders still show them." },
+    ],
+  },
+  {
     version: "1.1.1",
     date: "2026-12-18",
     title: "QA fixes for the admin area, cart and checkout",

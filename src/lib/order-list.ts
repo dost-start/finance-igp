@@ -112,6 +112,18 @@ export type ExportRow = OrderRow & {
   items: string | null;
   createdAt: Date;
   verifiedBy: string | null;
+  submissionReference: string;
+  replacedReceipts: number;
+  productionBatch: string | null;
+  courier: string | null;
+  trackingNumber: string | null;
+  deliveredAt: Date | null;
+  deliveryNote: string | null;
+  amountReceivedCentavos: number | null;
+  refundCentavos: number | null;
+  refundReason: string | null;
+  payoutReference: string | null;
+  refundedAt: Date | null;
 };
 
 // Every column finance needs in a spreadsheet, for the same filters as the list (no paging).
@@ -133,6 +145,18 @@ export async function exportOrders(f: OrderFilters): Promise<ExportRow[]> {
       addressPostal: schema.orders.addressPostal,
       regionCode: schema.orders.regionCode,
       createdAt: schema.orders.createdAt,
+      submissionReference: schema.orders.submissionReference,
+      replacedReceipts: sql<number>`(select count(*)::int from replaced_receipts r where r.order_uuid = ${schema.orders.id})`,
+      productionBatch: schema.orders.productionBatch,
+      courier: schema.orders.courier,
+      trackingNumber: schema.orders.trackingNumber,
+      deliveredAt: schema.orders.deliveredAt,
+      deliveryNote: schema.orders.deliveryNote,
+      amountReceivedCentavos: schema.orders.amountReceivedCentavos,
+      refundCentavos: schema.orders.refundCentavos,
+      refundReason: schema.orders.refundReason,
+      payoutReference: schema.orders.payoutReference,
+      refundedAt: schema.orders.refundedAt,
       verifiedBy: sql<string | null>`(select a.email from admin_accounts a where a.id = ${schema.paymentProofs.verifiedBy})`,
       items: sql<string | null>`(
         select string_agg(p.name || ' (' || case when oi.selection is not null then 'Stickers: ' || (select string_agg(c, ', ' order by c) from jsonb_array_elements_text(oi.selection) c) else oi.size end || ') x' || oi.quantity, '; ' order by p.name)

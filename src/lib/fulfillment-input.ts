@@ -2,6 +2,9 @@ import type { OrderStatus } from "@/db/schema";
 import { COURIERS } from "@/lib/order-details";
 import type { OrderDetails } from "@/lib/order-details";
 import { cleanNote } from "@/lib/email/templates/shared";
+import { manilaToday } from "@/lib/money";
+
+export { manilaToday };
 
 // Reading and checking what finance typed into the fulfillment forms (single order and bulk). No database here.
 export type Courier = (typeof COURIERS)[number];
@@ -19,11 +22,6 @@ const LINK_MAX = 500;
 const DELIVERY_NOTE_MAX = 300;
 
 const oneLine = (raw: unknown, max: number): string => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-
-// Today's date in Manila as YYYY-MM-DD.
-export function manilaToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
 
 // "2026-12-20" becomes that day at midnight Manila time. Not in the future (Manila time), not a made-up date.
 export function parseDeliveryDate(raw: unknown, now: Date = new Date()): Parsed<Date> {

@@ -20,7 +20,6 @@ const uuid = z.uuid();
 
 export type StepState = { ok: boolean; message: string } | null;
 
-
 // One fulfillment step for one order (production, shipping, delivery). A problem comes back as a message beside
 // the form, so nothing typed is lost; success goes back to the order page.
 export async function moveFulfillmentStep(orderUuid: string, to: OrderStatus, _prev: StepState, formData: FormData): Promise<StepState> {

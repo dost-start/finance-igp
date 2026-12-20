@@ -54,7 +54,7 @@ export function renderMoneyEmail(
           text: lines([
             `Hello ${d.buyerName},`,
             "",
-            "Our finance team canceled your confirmed START: COLLECTIONS order.",
+            `Our finance team canceled your ${d.orderIdKnown === false ? "" : "confirmed "}START: COLLECTIONS order.`,
             "",
             "Cancellation Notice",
             idLine(d),

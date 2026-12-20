@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { editFulfillmentRecords, type StepState } from "@/app/admin/fulfillment-actions";
 import { COURIERS } from "@/lib/order-details";
 import { buttonClass, fieldClass, hintClass } from "./fulfillment-fields";
@@ -11,7 +11,15 @@ export function RecordsEditForm({ orderUuid, shipped, batch, courier, trackingNu
   return (
     <details className="mt-4">
       <summary className="cursor-pointer rounded-xl py-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Fix a typo</summary>
-      <form action={action} className="mt-3 space-y-3">
+      <form
+        onSubmit={(e) => {
+          // Not the action prop: React would clear the fields after every reply, even one that reports a problem.
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          startTransition(() => action(data));
+        }}
+        className="mt-3 space-y-3"
+      >
         <div>
           <label htmlFor="fix-batch" className="text-sm font-medium">
             Production batch

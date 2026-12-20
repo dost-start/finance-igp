@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { moveFulfillmentStep, type StepState } from "@/app/admin/fulfillment-actions";
 import { COURIERS } from "@/lib/order-details";
 import { STATUS_LABEL } from "@/lib/status";
@@ -29,7 +29,15 @@ export function FulfillmentStepForm({ orderUuid, step, today }: { orderUuid: str
   const [state, action, pending] = useActionState<StepState, FormData>(moveFulfillmentStep.bind(null, orderUuid, step), null);
   const id = (n: string) => `${step}-${n}`;
   return (
-    <form action={action} className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <form
+      onSubmit={(e) => {
+        // Not the action prop: React would clear the fields after every reply, even one that reports a problem.
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+    >
       <h3 className="text-sm font-bold">Move to {STATUS_LABEL[step]}</h3>
       {step === "in_production" && (
         <Field id={id("batch")} label="Production batch" optional hint="For example Batch 2. Shown on the packing list and in the buyer's email.">

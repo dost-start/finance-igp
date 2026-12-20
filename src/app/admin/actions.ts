@@ -115,38 +115,18 @@ export async function rejectPayment(orderUuid: string, formData: FormData) {
   await goNext("rejected", orderUuid);
 }
 
-// One step forward after confirmation (production, shipping, received, cancel and the refund steps).
-// Finance can add a note: it is saved in the order's history and printed in the buyer's email.
-export async function setOrderStatus(orderUuid: string, to: OrderStatus, formData: FormData) {
-  const admin = await requireAdmin();
-  if (!uuid.safeParse(orderUuid).success) redirect("/admin");
-  const note = String(formData.get("note") ?? "");
-  if (to === "canceled" && !cleanNote(note)) redirect(`/admin/orders/${orderUuid}?notice=cancel_reason`);
-  await emailRoomOrRedirect(orderUuid);
-
-  const result = await changeStatus(admin, orderUuid, to, note);
-  if (!result.ok) {
-    if (result.reason === "missing") redirect("/admin");
-    if (result.reason === "details") redirect(`/admin/orders/${orderUuid}?notice=details`);
-    stale(orderUuid);
-  }
-  after(() => sendStatusEmails([result.order]));
-  redirect(`/admin/orders/${orderUuid}?done=status`);
-}
-
-// What the cancel and refund forms keep on screen after a problem: the typed text comes back with the message.
-export type MoneyFormState = { error: string | null; values: Record<string, string> };
+export type MoneyFormState = { error: string | null };
 
 const MONEY_FIELDS = ["reason", "received", "amount", "refundAmount", "refundReason", "payoutReference", "refundedOn"] as const;
 
 // Cancel, Refund in Process and Refund Successful. Each form sends its own details; changeStatus checks them
-// against src/lib/order-details.ts. A problem is returned beside the form with everything still typed.
+// against src/lib/order-details.ts. A problem is returned and shown beside the form.
 export async function submitMoneyStatus(orderUuid: string, to: OrderStatus, _prev: MoneyFormState, formData: FormData): Promise<MoneyFormState> {
   const admin = await requireAdmin();
   if (!uuid.safeParse(orderUuid).success) redirect("/admin");
   const values: Record<string, string> = {};
   for (const k of MONEY_FIELDS) values[k] = String(formData.get(k) ?? "");
-  const fail = (error: string): MoneyFormState => ({ error, values });
+  const fail = (error: string): MoneyFormState => ({ error });
 
   let note: string | null = null;
   const details: OrderDetails = {};

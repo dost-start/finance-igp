@@ -25,8 +25,8 @@ describe("packing totals", () => {
     ]);
     expect(rows).toEqual([
       { code: "PK01", name: "Sticker Pack", size: "One size", quantity: 1 },
-      { code: null, name: "Tee", size: "L", quantity: 4 },
       { code: null, name: "Tee", size: "M", quantity: 3 },
+      { code: null, name: "Tee", size: "L", quantity: 4 },
     ]);
   });
   it("is empty with no orders", () => {
