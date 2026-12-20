@@ -47,7 +47,7 @@ test("the demo seed fills every admin screen and the cleanup leaves nothing behi
   const first = await page.locator("tbody tr td:nth-child(3)").allInnerTexts();
   expect(first.slice(0, 4).sort()).toEqual(["DEMO Carla Dizon", "DEMO Dan Uy", "DEMO Eli Cruz", "DEMO Fe Lim"]);
   await expect(page.getByText("Check first")).toHaveCount(4);
-  await expect(page.getByText("Reused reference").first()).toBeVisible();
+  await expect(page.locator("tbody").getByText("Reused reference").first()).toBeVisible();
 
   // Opening a mismatch order shows its receipt picture, and the reading that disagrees with the total.
   const carla = rows.find((r) => r.buyer_name === "DEMO Carla Dizon")!;
@@ -66,7 +66,7 @@ test("the demo seed fills every admin screen and the cleanup leaves nothing behi
   await page.getByLabel("Order ID").fill(String(gio.order_id));
   await page.getByLabel("Last 4 digits of your contact number").fill("4567");
   await page.getByRole("button", { name: "Track my order" }).click();
-  await expect(page.getByText("Finance confirmed your payment.")).toBeVisible();
+  await expect(page.getByText("Finance confirmed your payment.").first()).toBeVisible();
 
   // Cleanup removes every demo order and starts the Order ID counter again.
   const cleaned = run("scripts/demo-cleanup.mts", "--yes");

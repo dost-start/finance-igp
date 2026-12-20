@@ -39,37 +39,41 @@ test("tech adds a product with photos, finance cannot", async ({ page, context }
   await expect(page.getByRole("heading", { name: "Add a product" })).toBeVisible();
 
   // Missing fields are explained and what was typed is kept.
-  await page.getByLabel("Name", { exact: true }).fill(NAME);
+  await page.getByLabel("Product name").fill(NAME);
   await page.getByLabel("Price in pesos").fill("350");
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page.getByText("Choose what kind of product it is")).toBeVisible();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(NAME);
+  await expect(page.getByLabel("Product name")).toHaveValue(NAME);
   expect((await sql`select 1 from products where slug = ${SLUG}`).length).toBe(0);
 
-  // A bad photo name is refused.
-  await page.getByLabel("Kind of product").selectOption("pin");
-  await page.getByLabel("Photos", { exact: true }).fill("../secret.png");
-  await page.getByRole("button", { name: "Add product" }).click();
-  await expect(page.getByText("is not a photo file name")).toBeVisible();
+  // A file that is not a picture never becomes a photo.
+  await page.getByRole("radio", { name: "Pin" }).check({ force: true });
+  await page.getByLabel("Choose photos").setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  const photos = page.getByRole("list", { name: "Product photos" }).getByRole("listitem");
+  await expect(photos).toHaveCount(1);
+  await expect(photos.getByRole("img")).toHaveAttribute("alt", /main photo/);
+  await expect(photos.getByText("Uploading…")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove photo 1" }).click();
   expect((await sql`select 1 from products where slug = ${SLUG}`).length).toBe(0);
 
   // A good one. The web address is made from the name; a preview shows while typing.
-  await page.getByLabel("Photos", { exact: true }).fill("sticker-01.svg\nsticker-02.svg");
-  await expect(page.getByRole("img", { name: "Preview of sticker-01.svg" })).toBeVisible();
+  await page.getByLabel("Choose photos").setInputFiles(["public/products/sticker-01.webp", "public/products/sticker-03.webp"]);
+  await expect(photos).toHaveCount(2);
+  await expect(photos.getByText("Uploading…")).toHaveCount(0);
   await page.getByLabel("Web address").fill(SLUG);
-  await page.getByLabel("On sale").check();
+  await page.getByRole("checkbox", { name: /Hidden from the shop/ }).check({ force: true });
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page.getByText(`Saved “${NAME}”.`)).toBeVisible();
   const [row] = await sql`select name, product_type, price_centavos, active, images, sort_order from products where slug = ${SLUG}`;
   expect(row.price_centavos).toBe(35000);
   expect(row.product_type).toBe("pin");
   expect(row.active).toBe(true);
-  expect(row.images.map((i: { url: string }) => i.url)).toEqual(["/products/sticker-01.svg", "/products/sticker-02.svg"]);
+  expect(row.images.map((i: { url: string }) => i.url)).toEqual([expect.stringMatching(/^\/api\/product-photo\//), expect.stringMatching(/^\/api\/product-photo\//)]);
 
   // The same web address cannot be used twice.
   await page.goto("/admin/products/new");
-  await page.getByLabel("Name", { exact: true }).fill("Another");
-  await page.getByLabel("Kind of product").selectOption("tote");
+  await page.getByLabel("Product name").fill("Another");
+  await page.getByRole("radio", { name: "Tote" }).check({ force: true });
   await page.getByLabel("Web address").fill(SLUG);
   await page.getByLabel("Price in pesos").fill("100");
   await page.getByRole("button", { name: "Add product" }).click();
@@ -86,10 +90,11 @@ test("tech adds a product with photos, finance cannot", async ({ page, context }
   // Edit: change the photos and see the change.
   await page.goto("/admin/products");
   await page.locator("tr", { hasText: NAME }).getByRole("link", { name: "Edit" }).click();
-  await expect(page.getByLabel("Photos", { exact: true })).toHaveValue("sticker-01.svg\nsticker-02.svg");
-  await page.getByLabel("Photos", { exact: true }).fill("sticker-03.svg");
-  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(photos).toHaveCount(2);
+  await page.getByRole("button", { name: "Remove photo 1" }).click();
+  await expect(photos).toHaveCount(1);
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText(`Saved “${NAME}”.`)).toBeVisible();
   const [edited] = await sql`select images from products where slug = ${SLUG}`;
-  expect(edited.images.map((i: { url: string }) => i.url)).toEqual(["/products/sticker-03.svg"]);
+  expect(edited.images.map((i: { url: string }) => i.url)).toEqual([row.images[1].url]);
 });

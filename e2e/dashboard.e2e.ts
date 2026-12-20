@@ -32,8 +32,8 @@ test("finance sorts, filters, bulk-updates and exports orders", async ({ page, c
 
   // 1. Not matching first, then unreadable, then the matching one; the first two are marked "Check first".
   await page.goto("/admin?q=DASH");
-  const orderIds = await page.locator("tbody tr td:nth-child(2)").allInnerTexts();
-  expect(orderIds.map((t) => t.replace(/\s*Check first/, "").trim())).toEqual([ids["DASH B"].orderId, ids["DASH C"].orderId, ids["DASH A"].orderId]);
+  const orderIds = await page.locator("tbody tr td:nth-child(2) a").allInnerTexts();
+  expect(orderIds).toEqual([ids["DASH B"].orderId, ids["DASH C"].orderId, ids["DASH A"].orderId]);
   await expect(page.locator("tbody tr", { hasText: ids["DASH B"].orderId })).toContainText("Check first");
   await expect(page.locator("tbody tr", { hasText: ids["DASH C"].orderId })).toContainText("Check first");
   await expect(page.locator("tbody tr", { hasText: ids["DASH A"].orderId })).not.toContainText("Check first");
@@ -65,7 +65,7 @@ test("finance sorts, filters, bulk-updates and exports orders", async ({ page, c
 
   // 4. Select A, B and C. C is still waiting for payment, so the bulk move skips it and says so.
   await page.goto("/admin?q=DASH");
-  await expect(page.getByLabel(`Select ${ids["DASH C"].orderId}`)).toBeDisabled(); // nothing to bulk-move yet
+  await expect(page.getByLabel(`${ids["DASH C"].orderId}: Payments are confirmed or rejected one at a time`)).toBeDisabled(); // nothing to bulk-move yet
   await page.getByLabel(`Select ${ids["DASH A"].orderId}`).check();
   await page.getByLabel(`Select ${ids["DASH B"].orderId}`).check();
   await expect(page.getByRole("button", { name: "Update 2 selected" })).toBeEnabled();

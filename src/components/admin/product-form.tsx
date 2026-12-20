@@ -222,7 +222,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
                   Web address <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span>
                 </label>
                 <div className="mt-1.5 flex items-stretch overflow-hidden rounded-xl border border-zinc-300 bg-white focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950">
-                  <span className="grid place-items-center bg-zinc-100 px-3 font-mono text-sm text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">/products/</span>
+                  <span className="grid place-items-center bg-zinc-100 px-3 font-mono text-sm text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">/products/</span>
                   <input
                     id="slug"
                     name="slug"

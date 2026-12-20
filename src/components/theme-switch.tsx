@@ -124,7 +124,7 @@ export function ThemeMenu({ icon }: { icon: React.ReactNode }) {
         {icon}
         <span className="admin-label">Theme</span>
         <span className="admin-label ml-auto flex items-center gap-2">
-          <span className="text-xs font-medium text-zinc-400 dark:text-zinc-500">{current}</span>
+          <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">{current}</span>
           <svg aria-hidden="true" viewBox="0 0 20 20" className={`size-4 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 8l5 5 5-5" />
           </svg>

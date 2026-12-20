@@ -48,8 +48,8 @@ test("the buyer's timeline shows the date of each step", async ({ page }) => {
   await page.getByLabel("Last 4 digits of your contact number").fill(PHONE.slice(-4));
   await page.getByRole("button", { name: "Track my order" }).click();
   const items = page.locator("ol li");
-  await expect(items).toHaveCount(2); // Payment Confirmation and In Production; steps before the Order ID are never shown
-  await expect(items.nth(0)).toContainText("Payment Confirmation");
+  await expect(items).toHaveCount(2); // Payment Confirmed and In Production; steps before the Order ID are never shown
+  await expect(items.nth(0)).toContainText("Payment Confirmed");
   await expect(items.nth(0)).toContainText("November 11, 2026");
   await expect(items.nth(1)).toContainText("In Production");
   await expect(items.nth(1)).toContainText("November 12, 2026");

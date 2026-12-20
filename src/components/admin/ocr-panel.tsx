@@ -38,10 +38,10 @@ function Compare({ label, check, left, right, mono }: { label: string; check: Fi
   return (
     <div className="py-3">
       <div className="flex items-baseline justify-between gap-3">
-        <dt className="text-sm font-semibold">{label}</dt>
-        <dd className="text-sm">
+        <p className="text-sm font-semibold">{label}</p>
+        <p className="text-sm">
           <Mark check={check} />
-        </dd>
+        </p>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-4">
         <div>
@@ -90,14 +90,14 @@ export function OcrPanel({ totalCentavos, typedReference, channel, ocrAmount, oc
         </div>
       )}
 
-      <dl className="mt-2 divide-y divide-zinc-200 dark:divide-zinc-800">
+      <div className="mt-2 divide-y divide-zinc-200 dark:divide-zinc-800">
         <Compare label="Amount" check={checks.amount} left={{ caption: "Total the buyer owes", value: formatPeso(totalCentavos) }} right={{ caption: "Receipt reads", value: amountCentavos === null ? "-" : formatPeso(amountCentavos) }} />
         <Compare label="Reference" mono check={checks.reference} left={{ caption: "Typed by the buyer", value: typedReference }} right={{ caption: "Receipt reads", value: ocrReference ?? "-" }} />
         <div className="flex items-baseline justify-between gap-3 py-3">
-          <dt className="text-sm font-semibold">Paid via</dt>
-          <dd className="text-sm">{CHANNEL_LABEL[channel] ?? channel}</dd>
+          <p className="text-sm font-semibold">Paid via</p>
+          <p className="text-sm">{CHANNEL_LABEL[channel] ?? channel}</p>
         </div>
-      </dl>
+      </div>
       <p className="text-xs text-zinc-500 dark:text-zinc-400">The buyer&apos;s phone read this receipt. Treat it as a hint and compare it yourself before confirming.</p>
     </section>
   );
