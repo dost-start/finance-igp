@@ -34,21 +34,36 @@ test("cancel, refund, reject, correct, email log and the daily email limit", asy
   await page.getByRole("button", { name: "Confirm payment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Payment confirmed" })).toBeVisible();
   await page.goto(`/admin/orders/${x}`);
-  await page.getByRole("button", { name: "Move to Canceled" }).click();
+  page.on("dialog", (d) => void d.accept()); // "Cancel this order?"
+  await page.getByLabel(/Reason for canceling/).fill("   "); // spaces pass the browser's own check, not the server's
+  await page.getByLabel("No", { exact: true }).check();
+  await page.getByRole("button", { name: "Cancel order" }).click();
   await expect(page.getByText("Add the reason for canceling")).toBeVisible();
-  await page.getByLabel(/Note for the buyer/).fill("Out of stock");
-  await page.getByRole("button", { name: "Move to Canceled" }).click();
+  await page.getByLabel(/Reason for canceling/).fill("Out of stock");
+  await page.getByLabel("Yes", { exact: true }).check();
+  await expect(page.getByLabel("Amount received (pesos)")).toHaveValue("450");
+  await page.getByRole("button", { name: "Cancel order" }).click();
   await expect(page.getByText("Status updated.")).toBeVisible();
   await expect.poll(async () => emailsFor(email("x")), { timeout: 20_000 }).toContain("6-canceled");
 
   // 2. Refund in process, then refund successful, each with its email.
-  await page.getByLabel(/Note for the buyer/).fill("Sent via bank transfer, ref 123");
+  await page.getByLabel("Refund amount (pesos)").fill("451");
   await page.getByRole("button", { name: "Move to Refund in Process" }).click();
-  await expect(page.getByText("Status updated.")).toBeVisible();
+  await expect(page.getByText("The refund cannot be more than the amount received.")).toBeVisible();
+  await expect(page.getByLabel("Refund amount (pesos)")).toHaveValue("451"); // kept after a problem
+  await page.getByLabel("Refund amount (pesos)").fill("400.50");
+  await page.getByLabel(/Why is the refund lower/).fill("Transfer fee");
+  await page.getByRole("button", { name: "Move to Refund in Process" }).click();
+  await expect(page.getByLabel("Payout reference")).toBeVisible();
+  await page.getByLabel("Payout reference").fill("BANK-123");
+  await page.getByLabel("Date sent").fill(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
   await page.getByRole("button", { name: "Move to Refund Successful" }).click();
   await expect(page.getByText("Status updated.")).toBeVisible();
   await expect.poll(async () => emailsFor(email("x")), { timeout: 20_000 }).toEqual(expect.arrayContaining(["2-payment-confirmation", "6-canceled", "7-refund-in-process", "8-refund-successful"]));
   await expect(page.getByText("No further steps for this order.")).toBeVisible();
+
+  const [money] = await sql`select amount_received_centavos, refund_centavos, refund_reason, payout_reference from orders where id = ${x}`;
+  expect(money).toEqual({ amount_received_centavos: 45000, refund_centavos: 40050, refund_reason: "Transfer fee", payout_reference: "BANK-123" });
 
   // 3. A mistake: Refund Successful was clicked too early. Correct it back; it needs a reason and sends no email.
   const before = (await emailsFor(email("x"))).length;

@@ -47,7 +47,7 @@ test("tech adds a product with photos, finance cannot", async ({ page, context }
   expect((await sql`select 1 from products where slug = ${SLUG}`).length).toBe(0);
 
   // A bad photo name is refused.
-  await page.getByLabel("Kind of product").selectOption("sticker");
+  await page.getByLabel("Kind of product").selectOption("pin");
   await page.getByLabel("Photos", { exact: true }).fill("../secret.png");
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page.getByText("is not a photo file name")).toBeVisible();
@@ -62,7 +62,7 @@ test("tech adds a product with photos, finance cannot", async ({ page, context }
   await expect(page.getByText(`Saved “${NAME}”.`)).toBeVisible();
   const [row] = await sql`select name, product_type, price_centavos, active, images, sort_order from products where slug = ${SLUG}`;
   expect(row.price_centavos).toBe(35000);
-  expect(row.product_type).toBe("sticker");
+  expect(row.product_type).toBe("pin");
   expect(row.active).toBe(true);
   expect(row.images.map((i: { url: string }) => i.url)).toEqual(["/products/sticker-01.svg", "/products/sticker-02.svg"]);
 

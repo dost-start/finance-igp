@@ -70,10 +70,12 @@ test("finance sorts, filters, bulk-updates and exports orders", async ({ page, c
   await page.getByLabel(`Select ${ids["DASH B"].orderId}`).check();
   await expect(page.getByRole("button", { name: "Update 2 selected" })).toBeEnabled();
 
-  // Canceling needs a reason: refused, and the selection is kept.
-  await page.getByLabel("Move to").selectOption("canceled");
+  // Canceling and refunds need answers per order, so they are not offered in bulk. A missing courier is refused and the selection is kept.
+  await expect(page.getByLabel("Move to").locator("option")).toHaveText(["Choose a status", "In Production", "Out for Shipping", "Received Successfully", "Set production batch only (no status change)"]);
+  await page.getByLabel("Move to").selectOption("out_for_shipping");
+  await expect(page.getByLabel(`Tracking number for ${ids["DASH A"].orderId}`)).toBeVisible();
   await page.getByRole("button", { name: "Update 2 selected" }).click();
-  await expect(page.getByText("Add the reason for canceling")).toBeVisible();
+  await expect(page.getByText("Choose the courier.")).toBeVisible();
   await expect(page.getByLabel(`Select ${ids["DASH A"].orderId}`)).toBeChecked();
 
   await page.getByLabel("Move to").selectOption("in_production");
@@ -94,10 +96,10 @@ test("finance sorts, filters, bulk-updates and exports orders", async ({ page, c
   // Selecting an order that cannot make the move reports it instead of failing the rest.
   await page.goto("/admin?q=DASH");
   await page.getByLabel(`Select ${ids["DASH A"].orderId}`).check();
-  await page.getByLabel("Move to").selectOption("refund_successful");
+  await page.getByLabel("Move to").selectOption("in_production");
   await page.getByRole("button", { name: "Update 1 selected" }).click();
   await expect(page.getByText("No orders were changed. 1 skipped.")).toBeVisible();
-  await expect(page.getByText(`${ids["DASH A"].orderId} is In Production, which cannot move to Refund Successful`)).toBeVisible();
+  await expect(page.getByText(`${ids["DASH A"].orderId} is In Production, which cannot move to In Production`)).toBeVisible();
 
   // 5. CSV: a signed-in admin gets the filtered rows with a link to each order; a stranger gets nothing.
   const csv = await page.request.get("/api/admin/orders/export?q=DASH&pay=confirmed");
@@ -117,6 +119,8 @@ test("finance sorts, filters, bulk-updates and exports orders", async ({ page, c
   await page.goto(`/admin/orders/${c}`);
   await expect(page.getByText("has not uploaded a receipt")).toHaveCount(0); // C has a receipt, so review actions show
   await page.goto(`/admin/orders/${a}`);
+  await page.getByLabel("Courier", { exact: true }).selectOption("J&T");
+  await page.getByLabel("Tracking number").fill("JT0001");
   await page.getByLabel(/Note for the buyer/).fill("Packed and ready");
   await page.getByRole("button", { name: "Move to Out for Shipping" }).click();
   await expect(page.getByText("Status updated.")).toBeVisible();
