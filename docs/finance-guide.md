@@ -103,6 +103,9 @@ An order can be canceled any time before it ships.
 3. To start a refund, check the refund amount and tap Move to Refund in Process. If it is lower than what came in, say why: the buyer reads it in Email 7.
 4. When the money has been sent, type the payout reference and the date, then tap Move to Refund Successful. Email 8 shows both.
 
+> If a receipt was uploaded but you cannot find the payment, reject it first instead of canceling. The buyer then has 48 hours to send a new receipt.
+> If the money turns up after you answered No, open the canceled order, tap Money was found later and type the amount. The refund steps open.
+
 ## Fix a mistake
 
 If a status was set by accident.

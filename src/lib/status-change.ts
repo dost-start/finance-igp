@@ -7,7 +7,7 @@ import type { Admin } from "@/lib/admin-accounts";
 import { deliverMany, queueEmail } from "@/lib/email/outbox";
 import { STATUS_TEMPLATE, cleanNote, isStatusEmailStatus } from "@/lib/email/templates";
 import { detailsProblem, type OrderDetails } from "@/lib/order-details";
-import { canCorrect, generalNextStatuses } from "@/lib/status";
+import { canCorrect, generalNextStatuses, nothingToRefund } from "@/lib/status";
 import { formatAddress } from "@/lib/address";
 
 // One status change after payment confirmation (production, shipping, received, cancel, refund).
@@ -83,6 +83,24 @@ export async function changeStatus(admin: Admin, orderUuid: string, to: OrderSta
 // outbox and is tried again later.
 export async function sendStatusEmails(changed: ChangedOrder[]): Promise<void> {
   await deliverMany(changed.flatMap((c) => (c.outboxId ? [c.outboxId] : [])));
+}
+
+// Money that turned up after an order was canceled as "no money received". The status stays Canceled, but with an
+// amount recorded the refund steps open. No email here: the buyer hears when the refund starts (Email 7).
+export async function recordMoneyFound(admin: Admin, orderUuid: string, amountCentavos: number): Promise<boolean> {
+  const [order] = await getDb().select({ status: schema.orders.status, amount: schema.orders.amountReceivedCentavos }).from(schema.orders).where(eq(schema.orders.id, orderUuid)).limit(1);
+  if (!order || !nothingToRefund(order.status, order.amount) || amountCentavos <= 0) return false;
+  return getDb().transaction(async (tx) => {
+    // Guarded by the recorded 0, so two admins cannot both record an amount.
+    const updated = await tx
+      .update(schema.orders)
+      .set({ amountReceivedCentavos: amountCentavos })
+      .where(and(eq(schema.orders.id, orderUuid), eq(schema.orders.status, "canceled"), eq(schema.orders.amountReceivedCentavos, 0)))
+      .returning({ id: schema.orders.id });
+    if (updated.length === 0) return false;
+    await writeAudit(tx, { adminId: admin.id, action: "payment.found", orderUuid, before: { amountReceivedCentavos: 0 }, after: { amountReceivedCentavos: amountCentavos } });
+    return true;
+  });
 }
 
 export type CorrectionResult = { ok: true } | { ok: false; reason: "missing" | "not_allowed" | "no_reason" };

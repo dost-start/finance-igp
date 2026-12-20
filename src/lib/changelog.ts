@@ -22,7 +22,7 @@ export const RELEASES: Release[] = [
       { kind: "added", text: "Orders record the production batch, courier, tracking number, and how and when delivery was confirmed. Buyers see the courier and tracking number in the email and on the tracking page." },
       { kind: "added", text: "A printable packing list shows each order's items and delivery address, with totals per product and size for the supplier." },
       { kind: "added", text: "Refunds record the amount, the payout reference and the date sent. A lower refund needs a reason, which the buyer sees." },
-      { kind: "changed", text: "An order can be canceled any time before it ships. Finance says whether money was received; if none was, there are no refund steps and the email does not mention a refund." },
+      { kind: "changed", text: "An order can be canceled any time before it ships. Finance says whether money was received; if none was, there are no refund steps and the email does not mention a refund. If the money turns up later, finance can record it and start the refund." },
       { kind: "changed", text: "The shop follows the device's light or dark setting until the visitor picks one." },
       { kind: "changed", text: "The orders CSV has new columns at the end for the Submission Reference, production, shipping, delivery and refund details." },
       { kind: "changed", text: "Canceling and refunds are done one order at a time, because each needs its own answers." },

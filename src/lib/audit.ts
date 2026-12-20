@@ -5,12 +5,13 @@ import type { OrderStatus } from "@/db/schema";
 
 // The audit log screen (PRD FR06.06): who changed what, and when. Every admin write already leaves
 // a row with a short action code; this turns the code and its before/after into plain words.
-export const AUDIT_ACTIONS = ["payment.confirm", "payment.reject", "status.change", "status.correction", "receipt.replace", "fulfillment.edit", "fulfillment.batch", "orders.export", "product.update", "product.create", "store.lock", "store.unlock", "launch.update", "backup.run"] as const;
+export const AUDIT_ACTIONS = ["payment.confirm", "payment.reject", "payment.found", "status.change", "status.correction", "receipt.replace", "fulfillment.edit", "fulfillment.batch", "orders.export", "product.update", "product.create", "store.lock", "store.unlock", "launch.update", "backup.run"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_LABEL: Record<AuditAction, string> = {
   "payment.confirm": "Confirmed a payment",
   "payment.reject": "Rejected a payment",
+  "payment.found": "Recorded money found after canceling",
   "status.change": "Changed an order's status",
   "status.correction": "Corrected an order's status",
   "receipt.replace": "Added a corrected receipt",
@@ -58,6 +59,10 @@ export function describeAudit(action: string, before: Json, after: Json): string
     case "payment.reject": {
       const why = text(after, "reason");
       return why ? `Reason: ${why}` : "";
+    }
+    case "payment.found": {
+      const centavos = after && typeof after === "object" ? (after as Record<string, unknown>).amountReceivedCentavos : null;
+      return typeof centavos === "number" ? `${formatPeso(centavos)} received, was none` : "";
     }
     case "orders.export": {
       const rows = after && typeof after === "object" ? (after as Record<string, unknown>).rows : null;

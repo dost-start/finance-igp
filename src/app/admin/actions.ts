@@ -12,7 +12,7 @@ import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
 import { EMAIL_2, EMAIL_9, deliverOutbox, queueEmail, requeueConfirmation, retryNow } from "@/lib/email/outbox";
 import { REJECT_REASONS, cleanNote, rejectionDeadline, type RejectReason } from "@/lib/email/templates";
-import { changeStatus, correctStatus, sendStatusEmails } from "@/lib/status-change";
+import { changeStatus, correctStatus, recordMoneyFound, sendStatusEmails } from "@/lib/status-change";
 import { canTransition } from "@/lib/status";
 import { parseManilaDate, parsePesos } from "@/lib/money";
 import type { OrderDetails } from "@/lib/order-details";
@@ -164,6 +164,16 @@ export async function submitMoneyStatus(orderUuid: string, to: OrderStatus, _pre
   }
   after(() => sendStatusEmails([result.order]));
   redirect(`/admin/orders/${orderUuid}?done=status`);
+}
+
+// Money found after an order was canceled as "no money received": records the amount, which opens the refund steps.
+export async function recordFoundMoney(orderUuid: string, _prev: MoneyFormState, formData: FormData): Promise<MoneyFormState> {
+  const admin = await requireAdmin();
+  if (!uuid.safeParse(orderUuid).success) redirect("/admin");
+  const centavos = parsePesos(String(formData.get("amount") ?? ""));
+  if (centavos === null || centavos <= 0) return { error: "Enter the amount found in pesos, like 990 or 990.50." };
+  if (!(await recordMoneyFound(admin, orderUuid, centavos))) stale(orderUuid);
+  redirect(`/admin/orders/${orderUuid}?done=money`);
 }
 
 // Fix a wrong status. Needs a reason, is recorded, and sends no email.

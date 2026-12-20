@@ -35,7 +35,7 @@ export const canTransition = (from: OrderStatus, to: OrderStatus): boolean => NE
 const REVIEW_ONLY: readonly OrderStatus[] = ["order_received", "pending_payment", "payment_confirmation", "payment_rejected"];
 // A canceled order that never had money received (0) has nothing to refund. Null means nobody was asked, which only
 // happens on orders canceled before release 1.2.0, when canceling needed a confirmed payment.
-const nothingToRefund = (from: OrderStatus, amountReceivedCentavos: number | null): boolean => from === "canceled" && amountReceivedCentavos === 0;
+export const nothingToRefund = (from: OrderStatus, amountReceivedCentavos: number | null): boolean => from === "canceled" && amountReceivedCentavos === 0;
 
 export const generalNextStatuses = (from: OrderStatus, amountReceivedCentavos: number | null = null): readonly OrderStatus[] =>
   nothingToRefund(from, amountReceivedCentavos) ? [] : NEXT[from].filter((s) => !REVIEW_ONLY.includes(s));

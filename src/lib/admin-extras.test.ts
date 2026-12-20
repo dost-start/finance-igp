@@ -70,6 +70,7 @@ describe("audit descriptions", () => {
     expect(describeAudit("status.change", { status: "in_production" }, { status: "out_for_shipping", note: null })).toBe("In Production to Out for Shipping");
   });
   it("describes rejects, exports, product edits and the store lock", () => {
+    expect(describeAudit("payment.found", { amountReceivedCentavos: 0 }, { amountReceivedCentavos: 45000 })).toBe("₱450 received, was none");
     expect(describeAudit("payment.reject", null, { reason: "Incorrect amount" })).toBe("Reason: Incorrect amount");
     expect(describeAudit("orders.export", null, { rows: 12, filters: "?ocr=mismatch" })).toBe("12 orders, filters ?ocr=mismatch");
     expect(describeAudit("orders.export", null, { rows: 3, filters: "(none)" })).toBe("3 orders, no filters");

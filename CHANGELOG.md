@@ -16,7 +16,7 @@ What changed in each version of the START: COLLECTIONS shop, newest first. Versi
 
 ### Changed
 
-- An order can be canceled any time before it ships. Finance says whether money was received; if none was, there are no refund steps and the email does not mention a refund.
+- An order can be canceled any time before it ships. Finance says whether money was received; if none was, there are no refund steps and the email does not mention a refund. If the money turns up later, finance can record it and start the refund.
 - The shop follows the device's light or dark setting until the visitor picks one.
 - The orders CSV has new columns at the end for the Submission Reference, production, shipping, delivery and refund details.
 - Canceling and refunds are done one order at a time, because each needs its own answers.

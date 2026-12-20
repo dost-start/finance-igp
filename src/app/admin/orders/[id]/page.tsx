@@ -12,6 +12,7 @@ import { ReceiptViewer } from "@/components/admin/receipt-viewer";
 import { ReviewActions } from "@/components/admin/review-actions";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { CorrectedReceipt } from "@/components/admin/order/corrected-receipt";
+import { FoundMoneyForm } from "@/components/admin/order/found-money-form";
 import { FulfillmentControls } from "@/components/admin/order/fulfillment-controls";
 import { FulfillmentRecords } from "@/components/admin/order/fulfillment-records";
 import { MoneyControls } from "@/components/admin/order/money-controls";
@@ -32,7 +33,7 @@ import { formatAddress } from "@/lib/address";
 import { formatPhone } from "@/lib/phone";
 import { yearLevelLabel } from "@/lib/year-level";
 import { describeSelection } from "@/lib/sticker-pack";
-import { correctionTargets, FULFILLMENT_STEPS, generalNextStatuses, MONEY_STEPS, STATUS_LABEL } from "@/lib/status";
+import { correctionTargets, FULFILLMENT_STEPS, generalNextStatuses, MONEY_STEPS, nothingToRefund, STATUS_LABEL } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Review order" };
 
@@ -42,7 +43,7 @@ const NOTICE: Record<string, string> = {
   correction_reason: "Say what went wrong before saving a correction.",
   resend_not_allowed: "A confirmation can only be resent for an order whose payment was confirmed.",
 };
-const DONE: Record<string, string> = { confirmed: "Payment confirmed. Next order waiting.", rejected: "Payment rejected. Next order waiting.", status: "Status updated.", corrected: "Status corrected and recorded. The buyer was not emailed.", resent: "A new confirmation email with a new tracking link is on its way. The old link no longer works." };
+const DONE: Record<string, string> = { confirmed: "Payment confirmed. Next order waiting.", rejected: "Payment rejected. Next order waiting.", status: "Status updated.", money: "Amount recorded. You can start the refund now.", corrected: "Status corrected and recorded. The buyer was not emailed.", resent: "A new confirmation email with a new tracking link is on its way. The old link no longer works." };
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -220,6 +221,7 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
                 {order.status === "payment_rejected" && <CorrectedReceipt order={order} />}
                 <FulfillmentControls order={order} options={fulfillmentSteps} />
                 <MoneyControls order={order} options={moneySteps} />
+                {nothingToRefund(order.status, order.amountReceivedCentavos) && <FoundMoneyForm orderUuid={order.id} totalCentavos={order.totalCentavos} />}
                 <CorrectionForm orderUuid={order.id} targets={correctionTargets(order.status, order.amountReceivedCentavos)} />
               </div>
             )}

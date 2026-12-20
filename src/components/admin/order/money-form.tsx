@@ -36,7 +36,7 @@ export function MoneyForm({ order, to }: { order: MoneyOrder; to: Step }) {
   // Submitted by hand, not through the action prop: React would reset the fields after every reply.
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (to === "canceled" && !window.confirm("Cancel this order? The buyer is emailed the reason. This cannot be undone with a button; only a status correction can reverse it.")) return;
+    if (to === "canceled" && !window.confirm("Cancel this order? The buyer is emailed the reason. A canceled order cannot be reopened.")) return;
     const data = new FormData(e.currentTarget);
     startTransition(() => action(data));
   }

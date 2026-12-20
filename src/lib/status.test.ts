@@ -39,6 +39,9 @@ describe("status rules", () => {
     expect(generalNextStatuses("canceled", 45000)).toEqual(["refund_in_process"]);
     expect(generalNextStatuses("canceled", null)).toEqual(["refund_in_process"]); // canceled before 1.2.0
     expect(correctionTargets("canceled", 0)).toEqual([]);
+    expect(nothingToRefund("canceled", 0)).toBe(true); // the only case where money can be recorded as found later
+    expect(nothingToRefund("canceled", 45000)).toBe(false);
+    expect(nothingToRefund("pending_payment", 0)).toBe(false);
   });
   it("hides the two internal statuses from buyers", () => {
     expect(isBuyerVisible("order_received")).toBe(false);
@@ -48,7 +51,7 @@ describe("status rules", () => {
   });
 });
 
-import { buyerTimeline, canCorrect, correctionTargets } from "./status";
+import { buyerTimeline, canCorrect, correctionTargets, nothingToRefund } from "./status";
 
 describe("corrections", () => {
   it("allow moving back or skipping ahead inside the delivery line", () => {

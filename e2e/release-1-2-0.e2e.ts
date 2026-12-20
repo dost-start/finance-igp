@@ -203,4 +203,25 @@ test("an order with no money received closes without refund steps", async ({ pag
   await expect(page.getByRole("button", { name: /Refund/ })).toHaveCount(0);
   const [row] = await sql`select status, amount_received_centavos from orders where id = ${uuid}`;
   expect(row).toEqual({ status: "canceled", amount_received_centavos: 0 });
+
+  // The payment turns up later: a bad amount is refused, the real one opens the refund steps, and no email goes out yet.
+  const emails = async () => (await sql`select template from email_outbox where order_uuid = ${uuid}`).map((r) => r.template);
+  const before = await emails();
+  await page.getByText("Money was found later").click();
+  await page.getByLabel("Amount found (pesos)").fill("0");
+  await page.getByRole("button", { name: "Record the money" }).click();
+  await expect(page.getByText("Enter the amount found in pesos")).toBeVisible();
+  await page.getByLabel("Amount found (pesos)").fill("400");
+  await page.getByRole("button", { name: "Record the money" }).click();
+  await expect(page.getByText("Amount recorded. You can start the refund now.")).toBeVisible();
+  await expect(page.getByText("Money was found later")).toHaveCount(0);
+  expect(await emails()).toEqual(before);
+  await expect(page.getByLabel("Refund amount (pesos)")).toHaveValue("400");
+  await page.getByRole("button", { name: "Move to Refund in Process" }).click();
+  await expect(page.getByLabel("Payout reference")).toBeVisible();
+  const [after] = await sql`select status, amount_received_centavos, refund_centavos from orders where id = ${uuid}`;
+  expect(after).toEqual({ status: "refund_in_process", amount_received_centavos: 40000, refund_centavos: 40000 });
+  expect(await emails()).toContain("7-refund-in-process");
+  const [found] = await sql`select count(*)::int as n from audit_logs where action = 'payment.found' and order_uuid = ${uuid}`;
+  expect(found.n).toBe(1);
 });
