@@ -200,7 +200,9 @@ Thank you for your patience and support for the DOST technoscholar network.
 Best regards,
 START: COLLECTIONS Finance Team
 
-If the order was canceled before its payment was confirmed, the buyer never received an Order ID, so "Order ID: {{order_id}}" becomes "Submission Reference: {{submission_reference}}" (and "with your Order ID" becomes "with your Submission Reference").
+If the order was canceled before its payment was confirmed, the buyer never received an Order ID, so "Order ID: {{order_id}}" becomes "Submission Reference: {{submission_reference}}" (and "with your Order ID" becomes "with your Submission Reference"). The opening line also drops "confirmed": "Our finance team canceled your START: COLLECTIONS order."
+
+The same swap applies to the "Order ID" line in Emails 7 and 8 for that buyer.
 
 ### No money was received
 
