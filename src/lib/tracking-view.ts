@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { OrderStatus } from "@/db/schema";
 import { ORDER_ID_PATTERN } from "./order-id";
+import { COURIERS } from "./order-details";
 
 // What the buyer sees on the tracking page: the current status and a dated timeline, nothing else
 // (no name, address, items or payment details).
@@ -40,9 +41,31 @@ export function last4Matches(stored: string, typed: string): boolean {
   return timingSafeEqual(a, b) && stored.length === 4 && typed.length === 4;
 }
 
+// What the buyer may see about the shipment: courier, tracking number and the courier's link. Only once the
+// order has shipped (not before, not for canceled or refund statuses). The delivery note, batch and everything
+// else stays internal.
+export type BuyerShipping = { courier: string; trackingNumber: string; trackingLink: string | null };
+const SHIPPED_STATUSES: readonly OrderStatus[] = ["out_for_shipping", "received_successfully"];
+
+export function buyerShipping(status: OrderStatus, o: { courier?: string | null; trackingNumber?: string | null; trackingLink?: string | null }): BuyerShipping | null {
+  if (!SHIPPED_STATUSES.includes(status)) return null;
+  const courier = o.courier?.trim() ?? "";
+  const trackingNumber = o.trackingNumber?.trim() ?? "";
+  if (!(COURIERS as readonly string[]).includes(courier) || !trackingNumber) return null;
+  const link = o.trackingLink?.trim() ?? "";
+  let trackingLink: string | null = null;
+  if (/^https:\/\/\S+$/.test(link)) {
+    try {
+      if (new URL(link).protocol === "https:") trackingLink = link;
+    } catch {}
+  }
+  return { courier, trackingNumber, trackingLink };
+}
+
 export type TrackedOrder = {
   orderId: string;
   status: OrderStatus;
   text: string;
+  shipping: BuyerShipping | null;
   timeline: { status: OrderStatus; at: string }[];
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUYER_STATUS_TEXT, isTimelineStatus, last4Matches, TOKEN_SHAPE, trackFormSchema } from "./tracking-view";
+import { BUYER_STATUS_TEXT, buyerShipping, isTimelineStatus, last4Matches, TOKEN_SHAPE, trackFormSchema } from "./tracking-view";
 
 describe("tracking form", () => {
   it("accepts an Order ID and 4 digits, tidying case and spaces", () => {
@@ -41,5 +41,22 @@ describe("buyer view", () => {
   it("accepts only 64 lowercase hex characters as a tracking token", () => {
     expect(TOKEN_SHAPE.test("a".repeat(64))).toBe(true);
     for (const t of ["", "a".repeat(63), "a".repeat(65), "A".repeat(64), `${"a".repeat(63)}g`, "../admin"]) expect(TOKEN_SHAPE.test(t)).toBe(false);
+  });
+});
+
+describe("buyerShipping", () => {
+  const row = { courier: "J&T", trackingNumber: " JT1 ", trackingLink: "https://jt.example/x", deliveryNote: "secret", productionBatch: "B1" };
+  it("shows courier, number and https link once shipped, and nothing else", () => {
+    expect(buyerShipping("out_for_shipping", row)).toEqual({ courier: "J&T", trackingNumber: "JT1", trackingLink: "https://jt.example/x" });
+    expect(buyerShipping("received_successfully", row)?.courier).toBe("J&T");
+  });
+  it("shows nothing before shipping or for canceled and refund statuses", () => {
+    for (const s of ["payment_confirmation", "in_production", "canceled", "refund_in_process", "refund_successful"] as const) expect(buyerShipping(s, row)).toBeNull();
+  });
+  it("drops a link that is not https and a missing courier or number", () => {
+    expect(buyerShipping("out_for_shipping", { ...row, trackingLink: "http://x.example" })?.trackingLink).toBeNull();
+    expect(buyerShipping("out_for_shipping", { ...row, trackingLink: "javascript:alert(1)" })?.trackingLink).toBeNull();
+    expect(buyerShipping("out_for_shipping", { ...row, courier: null })).toBeNull();
+    expect(buyerShipping("out_for_shipping", { ...row, trackingNumber: "" })).toBeNull();
   });
 });

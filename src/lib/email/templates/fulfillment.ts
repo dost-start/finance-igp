@@ -1,3 +1,4 @@
+import { describeItem } from "../../sticker-pack";
 import { noteLine, statusParts, type RenderedStatusEmail, type StatusEmailConfig, type StatusEmailData } from "./shared";
 
 // Emails 3, 4 and 5.
@@ -10,6 +11,11 @@ export function renderFulfillmentEmail(
   config: StatusEmailConfig,
 ): RenderedStatusEmail {
   const { trackUrl, form, when, sign, lines } = statusParts(d, ticketUrl, config);
+  const items = d.items && d.items.length > 0 ? d.items.map((i) => `- ${describeItem(i)}`) : null;
+  const batch = d.productionBatch?.trim();
+  const courier = d.courier?.trim();
+  const number = d.trackingNumber?.trim();
+  const link = d.trackingLink?.trim();
   switch (status) {
     case "in_production":
       return {
@@ -19,11 +25,12 @@ export function renderFulfillmentEmail(
           text: lines([
             `Hello ${d.buyerName},`,
             "",
-            "Our team started production on your START: COLLECTIONS order.",
+            ...(items ? ["Our team started production on these items from your START: COLLECTIONS order:", ...items] : ["Our team started production on your START: COLLECTIONS order."]),
             "",
             "Production Notice",
             `Order ID: ${d.orderId}`,
             "Order Status: In Production",
+            ...(batch ? [`Production Batch: ${batch}`] : []),
             `Tracking Page: ${trackUrl} (use your Order ID and the last 4 digits of your contact number)`,
             noteLine(d.note),
             "",
@@ -45,11 +52,15 @@ export function renderFulfillmentEmail(
             "",
             "Shipping Notice",
             `Order ID: ${d.orderId}`,
+            ...(courier ? [`Courier: ${courier}`] : []),
+            ...(number ? [`Tracking Number: ${number}`] : []),
+            ...(link ? [`Courier Tracking Link: ${link}`] : []),
             `Tracking Page: ${trackUrl} (use your Order ID and the last 4 digits of your contact number)`,
             `Delivery Address: ${d.universityAddress}`,
             `Home Address: ${d.homeAddress}`,
             `Landmark: ${d.homeLandmark}`,
             noteLine(d.note),
+            ...(items ? ["", "Items Sent:", ...items] : []),
             "",
             "Please keep your phone line open for updates from the delivery rider.",
             "",
@@ -75,7 +86,7 @@ export function renderFulfillmentEmail(
             `Date Completed: ${when}`,
             noteLine(d.note),
             "",
-            `If you need help with your order, submit a request through the merch ticket form within 2 days: ${form}`,
+            `Is an item missing or incorrect? Report it through the merch ticket form within 2 days, with your Order ID: ${form}`,
             "",
             sign("START: COLLECTIONS Team"),
           ]),

@@ -5,9 +5,9 @@ import { formatManila } from "./email/templates";
 import type { LimitStore } from "./rate-limit";
 import { hashToken } from "./tracking";
 import { buyerTimeline } from "./status";
-import { BUYER_STATUS_TEXT, last4Matches, type TrackedOrder } from "./tracking-view";
+import { BUYER_STATUS_TEXT, buyerShipping, last4Matches, type TrackedOrder } from "./tracking-view";
 
-type OrderRow = { id: string; orderId: string; status: TrackedOrder["status"] };
+type OrderRow = { id: string; orderId: string; status: TrackedOrder["status"]; courier: string | null; trackingNumber: string | null; trackingLink: string | null };
 
 async function toTracked(order: OrderRow): Promise<TrackedOrder> {
   const events = await getDb()
@@ -19,6 +19,7 @@ async function toTracked(order: OrderRow): Promise<TrackedOrder> {
     orderId: order.orderId,
     status: order.status,
     text: BUYER_STATUS_TEXT[order.status] ?? "",
+    shipping: buyerShipping(order.status, order),
     timeline: buyerTimeline(events, order.status).map((e) => ({ status: e.status, at: formatManila(e.at) })),
   };
 }
@@ -29,7 +30,7 @@ const DUMMY_LAST4 = "0000";
 
 export async function trackByDetails(orderId: string, last4: string): Promise<TrackedOrder | null> {
   const [order] = await getDb()
-    .select({ id: schema.orders.id, orderId: schema.orders.orderId, status: schema.orders.status, last4: schema.orders.contactLast4 })
+    .select({ id: schema.orders.id, orderId: schema.orders.orderId, status: schema.orders.status, last4: schema.orders.contactLast4, courier: schema.orders.courier, trackingNumber: schema.orders.trackingNumber, trackingLink: schema.orders.trackingLink })
     .from(schema.orders)
     .where(and(eq(schema.orders.orderId, orderId), isNotNull(schema.orders.trackingTokenHash)))
     .limit(1);
@@ -40,7 +41,7 @@ export async function trackByDetails(orderId: string, last4: string): Promise<Tr
 
 export async function trackByToken(token: string): Promise<TrackedOrder | null> {
   const [order] = await getDb()
-    .select({ id: schema.orders.id, orderId: schema.orders.orderId, status: schema.orders.status })
+    .select({ id: schema.orders.id, orderId: schema.orders.orderId, status: schema.orders.status, courier: schema.orders.courier, trackingNumber: schema.orders.trackingNumber, trackingLink: schema.orders.trackingLink })
     .from(schema.orders)
     .where(eq(schema.orders.trackingTokenHash, hashToken(token)))
     .limit(1);

@@ -141,6 +141,39 @@ describe("Emails 3 to 8 (status updates)", () => {
     expect(text).toContain("Near the chapel");
   });
 
+  describe("fulfillment details", () => {
+    const items = [
+      { name: "Tee", size: "M", quantity: 2 },
+      { name: "Sticker Pack", size: "One size", quantity: 1, selection: ["ST02", "ST01", "ST03", "ST04", "ST05"] },
+    ];
+    const full = { ...base, items, productionBatch: "Batch 2", courier: "J&T", trackingNumber: "JT123", trackingLink: "https://jt.example/t/JT123" };
+    const run = (s: (typeof STATUS_EMAIL_STATUSES)[number], d: object) => renderStatusEmail(s, d as typeof base, form, config).content.text;
+
+    it("email 3 lists the items and the batch only when set", () => {
+      const t = run("in_production", full);
+      expect(t).toContain("Our team started production on these items from your START: COLLECTIONS order:\n- 2 x Tee (Size: M)\n- 1 x Sticker Pack (Stickers: ST01, ST02, ST03, ST04, ST05)\n");
+      expect(t).toContain("Order Status: In Production\nProduction Batch: Batch 2\n");
+      expect(run("in_production", { ...full, productionBatch: null })).not.toContain("Production Batch");
+    });
+    it("email 3 keeps the old sentence when there are no items", () => {
+      expect(run("in_production", base)).toContain("Our team started production on your START: COLLECTIONS order.");
+      expect(run("in_production", { ...base, items: [] })).not.toContain("these items");
+    });
+    it("email 4 shows courier, number, link and items, leaving out what is missing", () => {
+      const t = run("out_for_shipping", full);
+      expect(t).toContain("Order ID: R13000001\nCourier: J&T\nTracking Number: JT123\nCourier Tracking Link: https://jt.example/t/JT123\n");
+      expect(t).toContain("Items Sent:\n- 2 x Tee (Size: M)");
+      const old = run("out_for_shipping", base);
+      for (const w of ["Courier:", "Tracking Number:", "Courier Tracking Link:", "Items Sent:", "undefined", "null"]) expect(old).not.toContain(w);
+      expect(run("out_for_shipping", { ...full, trackingLink: null })).not.toContain("Courier Tracking Link");
+    });
+    it("email 5 has the new help line and never the delivery note", () => {
+      const t = run("received_successfully", { ...full, deliveryNote: "Rider photo", deliveredAt: new Date() });
+      expect(t).toContain(`Is an item missing or incorrect? Report it through the merch ticket form within 2 days, with your Order ID: ${form}`);
+      expect(t).not.toContain("Rider photo");
+    });
+  });
+
   it("uses the note as the cancellation reason, with a fallback", () => {
     expect(render("canceled", "Out of stock").content.text).toContain("Reason for Cancellation: Out of stock");
     expect(render("canceled").content.text).toContain("Reason for Cancellation: Canceled by the finance team");

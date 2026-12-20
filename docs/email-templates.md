@@ -101,11 +101,13 @@ START: COLLECTIONS Team
 
 Hello {{buyer_name}},
 
-Our team started production on your START: COLLECTIONS order.
+Our team started production on these items from your START: COLLECTIONS order:
+{{items}}
 
 **Production Notice**
 Order ID: {{order_id}}
 Order Status: In Production
+Production Batch: {{production_batch}} (only if set)
 Tracking Link: {{tracking_link}}
 {{note}}
 
@@ -128,9 +130,15 @@ Your START: COLLECTIONS order left our facility and is on the way to your addres
 
 **Shipping Notice**
 Order ID: {{order_id}}
+Courier: {{courier}} (only if set)
+Tracking Number: {{tracking_number}} (only if set)
+Courier Tracking Link: {{courier_tracking_link}} (only if set)
 Tracking Link: {{tracking_link}}
 Delivery Address: {{delivery_address}}
 {{note}}
+
+Items Sent:
+{{items}}
 
 Please keep your phone line open for updates from the delivery rider.
 
@@ -156,7 +164,9 @@ Order ID: {{order_id}}
 Order Status: Received Successfully
 Date Completed: {{status_date}}
 
-If you need help with your order, submit a request through the merch ticket form within 2 days: {{ticket_form_link}}
+Is an item missing or incorrect? Report it through the merch ticket form within 2 days, with your Order ID: {{ticket_form_link}}
+
+(The delivery note finance records is internal and never appears in this email.)
 
 Best regards,
 START: COLLECTIONS Team
