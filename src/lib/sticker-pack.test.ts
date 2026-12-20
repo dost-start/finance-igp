@@ -46,3 +46,25 @@ describe("sticker pack selection", () => {
     expect(describeItem({ name: "Tee", size: "M", quantity: 1, selection: null })).toBe("1 x Tee (Size: M)");
   });
 });
+
+import { SINGLE_STICKERS_ON_SALE, SINGLE_STICKER_NOTICE, isSingleStickerSlug, singleStickerLines } from "./sticker-pack";
+
+describe("single stickers are off", () => {
+  it("is switched off", () => {
+    expect(SINGLE_STICKERS_ON_SALE).toBe(false);
+  });
+  it("spots single sticker cart lines, not the pack, sheets or other products", () => {
+    expect(isSingleStickerSlug("sticker-01")).toBe(true);
+    expect(isSingleStickerSlug("sticker-19")).toBe(true);
+    expect(isSingleStickerSlug("sticker-pack")).toBe(false);
+    expect(isSingleStickerSlug("sheet-mini-mix")).toBe(false);
+    expect(isSingleStickerSlug("pin-01")).toBe(false);
+    const cart = [{ slug: "tshirt-design-a" }, { slug: "sticker-03" }, { slug: "sheet-start-squad" }];
+    expect(singleStickerLines(cart)).toEqual([{ slug: "sticker-03" }]);
+    expect(singleStickerLines(cart, true)).toEqual([]);
+  });
+  it("tells the buyer what to do", () => {
+    expect(SINGLE_STICKER_NOTICE).toMatch(/remove/i);
+    expect(SINGLE_STICKER_NOTICE).toMatch(/sheets/i);
+  });
+});

@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_QTY, lineId, lineKey, type CartItem } from "@/lib/cart";
 import { useCart } from "@/lib/cart-store";
 import { formatPeso } from "@/lib/money";
+import { SINGLE_STICKER_NOTICE, singleStickerLines } from "@/lib/sticker-pack";
 
 // Cart lines keep no product type, so cut-out art (stickers, sticker packs, pins) is recognised by its photo's file
 // name; it sits inside the frame instead of being cropped.
-const isCutoutImage = (image: string | null | undefined) => /\/(sticker|pin)-/.test(image ?? "");
+const isCutoutImage = (image: string | null | undefined) => /\/(sticker|pin|sheet)-/.test(image ?? "");
 
 // "Your cart" title with the item count and a way back to the shop.
 function Heading({ count }: { count?: number }) {
@@ -119,9 +120,16 @@ function CartContent({ cart, onRemove }: { cart: ReturnType<typeof useCart>; onR
     );
   }
 
+  const retired = singleStickerLines(items);
+
   return (
     <>
       <Heading count={count} />
+      {retired.length > 0 && (
+        <p role="alert" className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          {SINGLE_STICKER_NOTICE} ({retired.map((i) => i.name).join(", ")})
+        </p>
+      )}
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_22rem] lg:gap-8">
         <ul className="space-y-3">
           {items.map((i, index) => {
@@ -209,6 +217,9 @@ function CartContent({ cart, onRemove }: { cart: ReturnType<typeof useCart>; onR
             <span className="font-semibold">Total</span>
             <span className="text-3xl font-extrabold tabular-nums">{formatPeso(total)}</span>
           </p>
+          {retired.length > 0 ? (
+            <p className="mt-6 rounded-2xl bg-zinc-100 px-4 py-3 text-center text-sm font-semibold text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">Remove the single stickers to check out.</p>
+          ) : (
           <Link
             href="/checkout"
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-brand-yellow px-5 py-3.5 text-center text-base font-bold text-zinc-950 transition hover:-translate-y-0.5 hover:bg-brand-yellow-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow"
@@ -218,6 +229,7 @@ function CartContent({ cart, onRemove }: { cart: ReturnType<typeof useCart>; onR
               <path d="M4 10h12m0 0-5-5m5 5-5 5" />
             </svg>
           </Link>
+          )}
         </aside>
       </div>
     </>

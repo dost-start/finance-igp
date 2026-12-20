@@ -4,14 +4,17 @@ import { useRef, useState } from "react";
 import { MAX_QTY, clampQuantity } from "@/lib/cart";
 import { useCart } from "@/lib/cart-store";
 import { CartToast, toastFor, type CartToastData } from "./cart-toast";
+import { SizeGuideButton } from "./size-guide-button";
+import type { SizeGuide } from "@/lib/size-guide";
 import type { ProductSize } from "@/db/schema";
 
 type Props = {
   product: { id: string; slug: string; name: string; priceCentavos: number; image: string; sizes: ProductSize[] };
+  guide?: SizeGuide | null;
 };
 
 // Size comes first, then quantity, then the button. Sold-out sizes stay visible but cannot be picked.
-export function AddToCart({ product }: Props) {
+export function AddToCart({ product, guide }: Props) {
   const { add } = useCart();
   const firstAvailable = product.sizes.find((s) => s.available)?.size ?? null;
   const [size, setSize] = useState<string | null>(product.sizes.length === 1 ? firstAvailable : null);
@@ -52,6 +55,13 @@ export function AddToCart({ product }: Props) {
   return (
     <div className="space-y-6">
       {!single && (
+        <div className="relative">
+        {/* Beside the Size label, but outside the fieldset so the button is not part of the radio group. */}
+        {guide && (
+          <div className="absolute right-0 top-0 -mt-2">
+            <SizeGuideButton guide={guide} />
+          </div>
+        )}
         <fieldset ref={sizeRef} className="scroll-mt-28">
           <legend className="text-sm font-semibold">Size</legend>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -89,6 +99,7 @@ export function AddToCart({ product }: Props) {
           </div>
           {product.sizes.some((s) => !s.available) && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Crossed-out sizes are sold out.</p>}
         </fieldset>
+        </div>
       )}
 
       <div>

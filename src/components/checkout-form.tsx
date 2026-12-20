@@ -8,7 +8,7 @@ import { useFormStatus } from "react-dom";
 import { createOrder, type CheckoutState } from "@/app/(store)/checkout/actions";
 import { useCart } from "@/lib/cart-store";
 import { lineId } from "@/lib/cart";
-import { describeSelection } from "@/lib/sticker-pack";
+import { SINGLE_STICKER_NOTICE, describeSelection, singleStickerLines } from "@/lib/sticker-pack";
 import { formatPeso } from "@/lib/money";
 import { AddressFields } from "@/components/address-fields";
 import { FIELD_NAMES, fieldError, type FieldName } from "@/lib/checkout";
@@ -352,6 +352,22 @@ export function CheckoutForm() {
           </div>
           <Image src="/brand/nova-blue.webp" alt="" width={900} height={876} unoptimized className="shop-float mx-auto h-auto w-32 drop-shadow-xl sm:w-44" />
         </div>
+      </section>
+    );
+  }
+
+  // Single stickers are no longer sold: the buyer removes them in the cart first (the server refuses them too).
+  const retiredStickers = singleStickerLines(items);
+  if (retiredStickers.length > 0 && !state?.ok) {
+    return (
+      <section role="alert" className="mt-8 rounded-3xl border border-amber-300 bg-amber-50 p-6 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+        <p className="text-lg font-bold">Your cart has stickers we no longer sell</p>
+        <p className="mt-2 text-sm font-medium">
+          {SINGLE_STICKER_NOTICE} ({retiredStickers.map((i) => i.name).join(", ")})
+        </p>
+        <Link href="/cart" className="mt-5 inline-flex items-center rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 dark:bg-brand-yellow dark:text-zinc-950">
+          Go to your cart
+        </Link>
       </section>
     );
   }
