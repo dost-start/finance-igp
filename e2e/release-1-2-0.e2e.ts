@@ -129,6 +129,19 @@ test("reject and replace the receipt twice, confirm, ship, deliver", async ({ pa
   await expect(page.getByRole("heading", { name: "Progress" })).toHaveCount(0);
 
   await signInAdmin(context);
+
+  // The zoomed receipt scrolls with the keyboard alone: Tab from the "Open full size" link, then the arrow keys.
+  await page.goto(`/admin/orders/${uuid}`);
+  const picture = page.getByRole("region", { name: "Receipt picture" });
+  await page.getByRole("button", { name: "300%" }).click();
+  await expect.poll(() => picture.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await page.getByRole("link", { name: "Open full size" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(picture).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => picture.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  if (process.env.SHOTS) await picture.screenshot({ path: `${process.env.SHOTS}/receipt-focus.png` });
+
   for (const next of ["5550000000002", "5550000000003"]) {
     await page.goto(`/admin/orders/${uuid}`);
     await page.getByLabel("Reason for rejecting").selectOption("Incorrect amount");

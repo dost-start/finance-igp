@@ -5,7 +5,9 @@ import { useEffect } from "react";
 
 // Marks <html data-scrolled> once the page has scrolled past the top, so CSS can change the header (it turns into
 // a floating pill and shows the shop name; see src/app/start-intro.css). Renders nothing.
-const THRESHOLD_PX = 40;
+// Switching back needs a scroll nearly to the top, so small scrolls around one point never flip the header back and forth.
+const FLOAT_AFTER_PX = 40;
+const PLAIN_BEFORE_PX = 12;
 
 // Checkout and payment keep the plain top-of-page header the whole way down (it scrolls away with the page):
 // their own title and steps already say where you are, so the pill and the shop name would only repeat it.
@@ -20,7 +22,8 @@ export function ScrollFlag() {
     let frame = 0;
     const update = () => {
       frame = 0;
-      root.toggleAttribute("data-scrolled", !plain && window.scrollY > THRESHOLD_PX);
+      const limit = root.hasAttribute("data-scrolled") ? PLAIN_BEFORE_PX : FLOAT_AFTER_PX;
+      root.toggleAttribute("data-scrolled", !plain && window.scrollY > limit);
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(update);

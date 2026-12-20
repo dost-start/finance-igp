@@ -2,6 +2,13 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.1: Steadier shop header, and scroll the receipt with the keyboard (2026-12-20)
+
+### Fixed
+
+- The page no longer jumps when the shop header changes as you scroll, and the pictures in the blue banner hold still under it, so it does not keep redrawing.
+- On an order, the receipt picture can be scrolled with the keyboard: press Tab until the picture is outlined, then use the arrow keys.
+
 ## 1.2.0: Sticker sheets, size guide, corrected receipts, shipping details and refunds (2026-12-20)
 
 ### Added

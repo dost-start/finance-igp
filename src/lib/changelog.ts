@@ -11,6 +11,15 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.1",
+    date: "2026-12-20",
+    title: "Steadier shop header, and scroll the receipt with the keyboard",
+    changes: [
+      { kind: "fixed", text: "The page no longer jumps when the shop header changes as you scroll, and the pictures in the blue banner hold still under it, so it does not keep redrawing." },
+      { kind: "fixed", text: "On an order, the receipt picture can be scrolled with the keyboard: press Tab until the picture is outlined, then use the arrow keys." },
+    ],
+  },
+  {
     version: "1.2.0",
     date: "2026-12-20",
     title: "Sticker sheets, size guide, corrected receipts, shipping details and refunds",
