@@ -5,7 +5,7 @@ import type { OrderStatus } from "@/db/schema";
 
 // The audit log screen (PRD FR06.06): who changed what, and when. Every admin write already leaves
 // a row with a short action code; this turns the code and its before/after into plain words.
-export const AUDIT_ACTIONS = ["payment.confirm", "payment.reject", "status.change", "status.correction", "orders.export", "product.update", "product.create", "store.lock", "store.unlock", "launch.update", "backup.run"] as const;
+export const AUDIT_ACTIONS = ["payment.confirm", "payment.reject", "status.change", "status.correction", "receipt.replace", "orders.export", "product.update", "product.create", "store.lock", "store.unlock", "launch.update", "backup.run"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_LABEL: Record<AuditAction, string> = {
@@ -13,6 +13,7 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "payment.reject": "Rejected a payment",
   "status.change": "Changed an order's status",
   "status.correction": "Corrected an order's status",
+  "receipt.replace": "Added a corrected receipt",
   "orders.export": "Exported orders to CSV",
   "product.update": "Edited a product",
   "product.create": "Added a product",
@@ -45,6 +46,10 @@ export function describeAudit(action: string, before: Json, after: Json): string
       const why = text(after, action === "status.correction" ? "reason" : "note");
       const move = from && to ? `${from} to ${to}` : (to ?? "");
       return [move, why ? `${action === "status.correction" ? "reason" : "note"}: ${why}` : ""].filter(Boolean).join(", ");
+    }
+    case "receipt.replace": {
+      const ref = text(after, "reference");
+      return ref ? `Payment Rejected to Pending Payment, new reference ${ref}` : "Payment Rejected to Pending Payment";
     }
     case "payment.confirm":
       return "Pending Payment to Payment Confirmed";

@@ -2,6 +2,8 @@ import { formatPeso } from "../../money";
 import { describeItem } from "../../sticker-pack";
 import { footer, type EmailContent, type EmailItem } from "./shared";
 
+export const SUBMISSION_REFERENCE_NOTE = "Use this reference if you have questions before your payment is verified. It is not your Order ID and cannot be used for tracking.";
+
 export type Email1Data = {
   submissionReference?: string;
   buyerName: string;
@@ -21,6 +23,7 @@ export function renderEmail1(d: Email1Data, ticketUrl: string | null): EmailCont
     "",
     "We received your order submission. Our finance team is verifying your payment. Your Order ID will be sent once your payment has been finalized by the Finance Team.",
     "",
+    ...(d.submissionReference ? [`Submission Reference: ${d.submissionReference}`, SUBMISSION_REFERENCE_NOTE, ""] : []),
     "Order Summary",
     lines,
     `Total Amount Due: ${formatPeso(d.totalCentavos)}`,
