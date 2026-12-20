@@ -111,6 +111,11 @@ html:has(.shop-page) {
 .shop-float {
   animation: shop-float 6s ease-in-out infinite;
 }
+/* Held still once the page scrolls: the frosted header passes over the collage, and moving pictures under it make
+   the browser redraw the blur on every frame, which can show as flashing. */
+:root[data-scrolled] .shop-float {
+  animation-play-state: paused;
+}
 @keyframes shop-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-10px); }

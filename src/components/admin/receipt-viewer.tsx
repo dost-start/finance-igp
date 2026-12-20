@@ -29,7 +29,13 @@ export function ReceiptViewer({ src }: { src: string }) {
           Open full size
         </a>
       </div>
-      <div className="max-h-[70vh] overflow-auto rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
+      {/* Focusable so the arrow keys can scroll it. */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Receipt picture"
+        className="max-h-[70vh] overflow-auto rounded-xl border border-zinc-200 bg-zinc-100 outline-none focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-800 dark:bg-zinc-900"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}
