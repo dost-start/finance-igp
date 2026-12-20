@@ -42,15 +42,15 @@ export function SizeGuideButton({ guide }: { guide: SizeGuide }) {
           {guide.tolerance ? ` Allow ${guide.tolerance} in either way.` : ""}
         </p>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[22rem] text-left text-sm tabular-nums">
+          <table className="w-full text-left text-[0.8125rem] sm:text-sm tabular-nums">
             <caption className="sr-only">{guide.title}</caption>
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-600">
-                <th scope="col" className="py-2 pr-3 font-semibold">
+                <th scope="col" className="py-2 pr-1.5 font-semibold">
                   Size
                 </th>
                 {guide.columns.map((c) => (
-                  <th key={c.key} scope="col" className="px-2 py-2 font-semibold">
+                  <th key={c.key} scope="col" className="px-1 py-2 sm:px-2 font-semibold">
                     {c.label}
                   </th>
                 ))}
@@ -59,11 +59,11 @@ export function SizeGuideButton({ guide }: { guide: SizeGuide }) {
             <tbody>
               {guide.rows.map((r) => (
                 <tr key={r.size} className="border-b border-zinc-200 last:border-0 dark:border-zinc-800">
-                  <th scope="row" className="py-2 pr-3 font-semibold">
+                  <th scope="row" className="py-2 pr-1.5 font-semibold">
                     {r.size}
                   </th>
                   {guide.columns.map((c) => (
-                    <td key={c.key} className="px-2 py-2">
+                    <td key={c.key} className="px-1 py-2 sm:px-2">
                       {guideCell(r, c.key)}
                     </td>
                   ))}

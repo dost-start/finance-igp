@@ -29,7 +29,7 @@ describe("size guide", () => {
   it("shows chest around as width x 2", () => {
     expect(chestAround(20)).toBe(40);
     expect(chestAround(null)).toBeNull();
-    expect(guideCell(SHIRT_GUIDE.rows[2], "chest")).toBe("40 in");
-    expect(guideCell(JACKET_GUIDE.rows[0], "chest")).toBe("40 in");
+    expect(guideCell(SHIRT_GUIDE.rows[2], "chest")).toBe("40");
+    expect(guideCell(JACKET_GUIDE.rows[0], "chest")).toBe("40");
   });
 });

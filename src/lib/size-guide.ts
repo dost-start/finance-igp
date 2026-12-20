@@ -57,8 +57,8 @@ export function sizeGuideFor(productType: string): SizeGuide | null {
 
 export const chestAround = (width: number | null): number | null => (width === null ? null : width * 2);
 
-// The text of one cell: inches, or "TBA" when the measurement is not known yet.
+// The text of one cell: a number (the guide says once that all are inches), or "TBA" when the measurement is not known yet.
 export function guideCell(row: GuideRow, key: SizeGuide["columns"][number]["key"]): string {
   const v = key === "chest" ? chestAround(row.width) : row[key];
-  return v === null || v === undefined ? "TBA" : `${v} in`;
+  return v === null || v === undefined ? "TBA" : String(v);
 }

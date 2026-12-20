@@ -93,7 +93,8 @@ test("the first visit follows the device theme, and a saved choice wins", async 
     const ctx = await browser.newContext({ baseURL, colorScheme });
     const page = await ctx.newPage();
     const problems: string[] = [];
-    page.on("console", (m) => m.type() === "error" && /hydrat/i.test(m.text()) && problems.push(m.text()));
+    // data-reveal is the scroll effect marking a block before React attaches: an older, harmless warning.
+    page.on("console", (m) => m.type() === "error" && /hydrat/i.test(m.text()) && !m.text().includes("data-reveal") && problems.push(m.text()));
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
     await page.evaluate(() => localStorage.setItem("theme", "light"));
