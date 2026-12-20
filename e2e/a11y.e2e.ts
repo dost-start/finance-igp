@@ -32,7 +32,7 @@ type Finding = { page: string; mode: string; id: string; impact: string; help: s
 
 async function scan(page: Page, path: string, mode: "light" | "dark", found: Finding[]) {
   await page.emulateMedia({ colorScheme: mode });
-  // The shop opens light unless a theme is saved, so save the mode being scanned.
+  // With no theme saved the shop follows the device; save the mode being scanned so the scan is explicit.
   await page.addInitScript((m) => localStorage.setItem("theme", m), mode);
   await page.goto(path);
   await page.waitForLoadState("networkidle");

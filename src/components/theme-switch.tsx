@@ -9,10 +9,10 @@ const CHOICES: { value: Choice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-// The saved choice lives in localStorage ("theme": light, dark or system). Nothing saved means Light, the shop's
-// default since Dec 2026. Reading it through useSyncExternalStore keeps the server render and the first client
-// render identical (both say Light).
-const DEFAULT_CHOICE: Choice = "light";
+// The saved choice lives in localStorage ("theme": light, dark or system). Nothing saved means System: follow the
+// device setting (the same rule as THEME_SCRIPT in src/app/layout.tsx). Reading it through useSyncExternalStore keeps
+// the server render and the first client render identical (both say System).
+const DEFAULT_CHOICE: Choice = "system";
 function read(): Choice {
   try {
     const t = localStorage.getItem("theme");

@@ -9,8 +9,10 @@ import { ShelfRow } from "@/components/shelf-row";
 import { StickerPackPicker } from "@/components/sticker-pack-picker";
 import { getActiveProducts, getProductBySlug, getStickerDesigns } from "@/lib/catalog";
 import { STICKER_PACK_TYPE } from "@/lib/sticker-pack";
+import { sheetBySlug, sheetDesignNames, sheetSummary } from "@/lib/sticker-sheets";
+import { sizeGuideFor } from "@/lib/size-guide";
 import { formatPeso } from "@/lib/money";
-import { isCutout, shelfOf } from "@/lib/shelves";
+import { keepWhole, shelfOf } from "@/lib/shelves";
 
 export async function generateStaticParams() {
   const products = await getActiveProducts();
@@ -32,6 +34,8 @@ async function ProductContent({ params }: { params: PageProps<"/products/[slug]"
 
   const images = product.images.length ? product.images : [{ url: "/products/jacket.svg", kind: "flat" as const }];
   const shelf = shelfOf(product.productType);
+  const sheet = sheetBySlug(product.slug);
+  const guide = sizeGuideFor(product.productType);
   // "More ..." row: the rest of this product's shelf, or, when it is alone on its shelf, the rest of the shop.
   const sameShelf = all.filter((p) => p.id !== product.id && shelfOf(p.productType).id === shelf.id);
   const related = sameShelf.length ? sameShelf : all.filter((p) => p.id !== product.id).slice(0, 8);
@@ -50,13 +54,25 @@ async function ProductContent({ params }: { params: PageProps<"/products/[slug]"
       </Link>
 
       <div className="mt-6 grid gap-8 md:grid-cols-[1.1fr_1fr] md:gap-12 lg:gap-16">
-        <ProductGallery name={product.name} images={images} fit={isCutout(product.productType) ? "contain" : "cover"} />
+        <ProductGallery name={product.name} images={images} fit={keepWhole(product.productType) ? "contain" : "cover"} />
 
         {/* Scrolls with the photos (it is shorter than they are, so pinning it only made the columns drift). */}
         <div>
           <p className="inline-flex rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-950">{shelf.label}</p>
           <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{product.name}</h1>
           <p className="mt-3 text-2xl font-bold tabular-nums">{formatPeso(product.priceCentavos)}</p>
+
+          {sheet && (
+            <div className="mt-4">
+              <p className="text-base font-semibold">{sheetSummary(sheet)}</p>
+              <p className="mt-3 text-sm font-semibold">Designs on this sheet</p>
+              <ul className="mt-1 list-inside list-disc space-y-0.5 text-sm text-zinc-700 dark:text-zinc-300">
+                {sheetDesignNames(sheet).map((n, i) => (
+                  <li key={`${n}-${i}`}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="mt-6 border-t border-zinc-200 pt-6 dark:border-zinc-800">
             {product.productType === STICKER_PACK_TYPE ? (
@@ -74,6 +90,7 @@ async function ProductContent({ params }: { params: PageProps<"/products/[slug]"
                   image: images[0].url,
                   sizes: product.sizes,
                 }}
+                guide={guide}
               />
             )}
           </div>

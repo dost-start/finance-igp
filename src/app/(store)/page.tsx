@@ -21,6 +21,7 @@ export default async function Shop() {
     { ...MORE_SHELF, items: products.filter((p) => !known.has(p.productType)) },
   ].filter((s) => s.items.length > 0);
 
+  // Single stickers are no longer sold (the catalog hides them), so this is empty unless they come back; sheets stand in for them.
   const stickers = products.filter((p) => p.productType === "sticker");
 
   // The hero collage uses real products: one of each kind that reads best at a glance.
@@ -29,7 +30,9 @@ export default async function Shop() {
     jacket: firstOf("jacket"),
     tee: firstOf("tshirt"),
     pin: firstOf("pin"),
-    sticker: stickers.find((p) => /just start/i.test(p.name)) ?? stickers[0],
+    // A sticker sheet (A4 portrait) is the hero's sticker now; a single sticker only if singles are on sale again.
+    sheet: firstOf("sticker_sheet"),
+    sticker: firstOf("sticker_sheet") ? undefined : stickers.find((p) => /just start/i.test(p.name)) ?? stickers[0],
   };
 
   return (
@@ -123,6 +126,13 @@ export default async function Shop() {
                 </div>
               </div>
             )}
+            {collage.sheet && (
+              <div className="absolute bottom-[2%] right-[8%] w-[24%] rotate-[8deg]">
+                <div className="shop-float overflow-hidden rounded-md bg-white shadow-2xl shadow-zinc-950/30 ring-2 ring-white [animation-delay:-1s]">
+                  <Image src={imageOf(collage.sheet)} alt="" width={300} height={424} unoptimized className="aspect-[210/297] w-full object-contain" />
+                </div>
+              </div>
+            )}
             {collage.sticker && (
               <div className="absolute bottom-[4%] right-[6%] w-[32%] rotate-[8deg]">
                 <div className="shop-float drop-shadow-xl [animation-delay:-1s]">
@@ -151,7 +161,7 @@ export default async function Shop() {
         </ul>
       </nav>
 
-      {/* An endless strip of sticker art, like a laptop lid. Decorative: every sticker is also on its shelf below. */}
+      {/* An endless strip of sticker art, like a laptop lid. Decorative: every sticker shown is also on its shelf below. Empty while single stickers are off. */}
       {stickers.length > 3 && (
         <div aria-hidden="true" className="shop-rail lift-card mt-5 overflow-hidden rounded-2xl bg-white py-4 dark:bg-zinc-900">
           <div className="shop-track">
