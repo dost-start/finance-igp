@@ -34,6 +34,8 @@ Revision of finance's 9 templates to match the PRD (S2026-05012, Appendix F). Te
 | `{{store_link}}`, `{{ticket_form_link}}`, `{{refund_timeframe}}`, `{{submission_deadline}}` | Config, set by Tech/Finance (not per order) |
 | `{{cancel_reason}}` | Finance, free text, required when canceling |
 | `{{reject_reason}}` | Finance, dropdown, required when rejecting |
+| `{{submission_reference}}` | System, like SR-1A2B3C4D. Not the Order ID and cannot be used for tracking |
+| `{{refund_amount}}`, `{{adjusted_reason}}`, `{{payout_reference}}`, `{{refund_date}}` | Finance, recorded on the refund steps |
 | `{{note}}` | Finance, optional free text at status change. Omitted if empty |
 
 **Footer on every email:**
@@ -52,6 +54,9 @@ Hello {{buyer_name}},
 Thank you for placing an order with START: COLLECTIONS. Your purchase generates support for START-DOST and connects you with DOST technoscholars across the Philippines.
 
 We received your order submission. Our finance team is verifying your payment. Your Order ID will be sent once your payment has been finalized by the Finance Team.
+
+Submission Reference: {{submission_reference}}
+Use this reference if you have questions before your payment is verified. It is not your Order ID and cannot be used for tracking.
 
 **Order Summary**
 {{items}}
@@ -160,9 +165,11 @@ START: COLLECTIONS Team
 
 ## 6. Canceled
 
-**Sent when:** Finance cancels a confirmed order.
+**Sent when:** Finance cancels an order. There are two versions: one when money was received, one when none was.
 
 **Subject:** START: COLLECTIONS – Order Canceled
+
+### Money was received
 
 Hello {{buyer_name}},
 
@@ -174,11 +181,30 @@ Reason for Cancellation: {{cancel_reason}}
 
 **Next Steps**
 
-1. Our finance team will start your refund process and send a separate email with your refund schedule.
+1. Our finance team will review your payment record and the amount to be refunded, then send a separate email with your refund details.
 2. Visit {{store_link}} if you want to submit a new START: COLLECTIONS order.
 3. If you have questions about this notice, submit them through the merch ticket form with your Order ID: {{ticket_form_link}}
 
 Thank you for your patience and support for the DOST technoscholar network.
+
+Best regards,
+START: COLLECTIONS Finance Team
+
+If the order was canceled before its payment was confirmed, the buyer never received an Order ID, so "Order ID: {{order_id}}" becomes "Submission Reference: {{submission_reference}}" (and "with your Order ID" becomes "with your Submission Reference").
+
+### No money was received
+
+Hello {{buyer_name}},
+
+Your START: COLLECTIONS order was canceled.
+
+**Cancellation Notice**
+Submission Reference: {{submission_reference}}
+Reason for Cancellation: {{cancel_reason}}
+
+We have no record of a payment received for this order. If you did send a payment, contact us through the merch ticket form with your Submission Reference and receipt: {{ticket_form_link}}
+
+You can place a new order any time at {{store_link}}.
 
 Best regards,
 START: COLLECTIONS Finance Team
@@ -197,7 +223,8 @@ Our finance team started the refund for your START: COLLECTIONS order.
 
 **Refund Schedule and Details**
 Order ID: {{order_id}}
-Refund Amount: {{total}}
+Refund Amount: {{refund_amount}}
+Reason for Adjusted Amount: {{adjusted_reason}}   (only when the refund is lower than the amount received)
 Refund Destination: the account you provided in the refund form
 Refund Timeframe: {{refund_timeframe}}
 {{note}}
@@ -227,8 +254,9 @@ Our finance team sent the refund for your START: COLLECTIONS order.
 
 **Refund Details from Finance**
 Order ID: {{order_id}}
-Amount Sent: {{total}}
-Date Sent: {{status_date}}
+Amount Sent: {{refund_amount}}
+Payout Reference: {{payout_reference}}
+Date Sent: {{refund_date}}
 {{note}}
 
 Check your account balance to confirm receipt of the funds. We hope to connect with you again on future START: COLLECTIONS releases.
@@ -248,6 +276,8 @@ Hello {{buyer_name}},
 
 Our finance team reviewed your order and rejected your payment submission.
 
+Submission Reference: {{submission_reference}}
+
 **Reason for Rejection:** {{reject_reason}}
 
 **Next Steps**
@@ -259,9 +289,11 @@ Submission Deadline: {{submission_deadline}}
 **Instructions for Submission**
 
 1. Open the merch ticket form link above.
-2. Enter the full name, email address, and contact number from your order.
+2. Enter your Submission Reference, and the full name, email address, and contact number from your order.
 3. Upload a readable image of your payment receipt showing the reference number, date, and amount paid.
 4. Submit the form before the deadline listed above.
+
+Please do not send a second payment unless our finance team asks you to.
 
 Finance will send your Order ID and tracking link after verifying your new receipt.
 

@@ -188,3 +188,80 @@ describe("STATUS_TEMPLATE", () => {
     }
   });
 });
+
+describe("1.2.0 payment emails", () => {
+  const base = {
+    buyerName: "Juan",
+    orderId: "R13000001",
+    submissionReference: "SR-1A2B3C4D",
+    totalCentavos: 99000,
+    universityAddress: "QC",
+    homeAddress: "x",
+    homeLandmark: "y",
+    at: new Date("2026-12-20T04:00:00Z"),
+  };
+  const config = { siteUrl: "https://shop.example", refundTimeframe: "5 to 7 business days" };
+  const form = "https://forms.example/ticket";
+  const render = (s: Parameters<typeof renderStatusEmail>[0], extra: object = {}) => renderStatusEmail(s, { ...base, ...extra }, form, config).content;
+
+  it("Email 1 shows the Submission Reference above the summary, never an Order ID", () => {
+    const { text } = renderEmail1({ ...data, submissionReference: "SR-1A2B3C4D" }, form);
+    expect(text.indexOf("Submission Reference: SR-1A2B3C4D")).toBeGreaterThan(-1);
+    expect(text.indexOf("Submission Reference")).toBeLessThan(text.indexOf("Order Summary"));
+    expect(text).toContain("Use this reference if you have questions before your payment is verified. It is not your Order ID and cannot be used for tracking.");
+    expect(text).not.toMatch(/Order ID:/i);
+  });
+
+  it("Email 9 shows the reference, the new step 2 and the no-second-payment line", () => {
+    const { text } = renderEmail9({ buyerName: "Juan", submissionReference: "SR-1A2B3C4D", reason: "Unreadable receipt", deadline: new Date() }, form);
+    expect(text.indexOf("Submission Reference: SR-1A2B3C4D")).toBeLessThan(text.indexOf("Reason for Rejection"));
+    expect(text).toContain("2. Enter your Submission Reference, and the full name, email address, and contact number from your order.");
+    expect(text).toContain("Please do not send a second payment unless our finance team asks you to.");
+  });
+
+  it("Email 6 with money received keeps the Order ID and the new step 1", () => {
+    const { text } = render("canceled", { amountReceivedCentavos: 99000, note: "Out of stock" });
+    expect(text).toContain("Order ID: R13000001");
+    expect(text).toContain("1. Our finance team will review your payment record and the amount to be refunded, then send a separate email with your refund details.");
+  });
+
+  it("Email 6 canceled before confirmation prints the Submission Reference, not the Order ID", () => {
+    const { text } = render("canceled", { amountReceivedCentavos: 99000, orderIdKnown: false, note: "Out of stock" });
+    expect(text).toContain("Submission Reference: SR-1A2B3C4D");
+    expect(text).not.toContain("R13000001");
+    expect(text).toContain("with your Submission Reference: ");
+  });
+
+  it("Email 6 with no money received has no Order ID and no refund wording", () => {
+    const { subject, text } = render("canceled", { amountReceivedCentavos: 0, note: "Never paid" });
+    expect(subject).toBe("START: COLLECTIONS - Order Canceled");
+    expect(text).toContain("Your START: COLLECTIONS order was canceled.");
+    expect(text).toContain("Submission Reference: SR-1A2B3C4D");
+    expect(text).toContain("Reason for Cancellation: Never paid");
+    expect(text).toContain(`We have no record of a payment received for this order. If you did send a payment, contact us through the merch ticket form with your Submission Reference and receipt: ${form}`);
+    expect(text).toContain("You can place a new order any time at https://shop.example.");
+    expect(text).not.toContain("R13000001");
+    expect(text).not.toMatch(/Order ID|refund/i);
+  });
+
+  it("Email 7 shows the approved amount and why it is lower", () => {
+    const lower = render("refund_in_process", { amountReceivedCentavos: 99000, refundCentavos: 90000, refundReason: "Shipping kept" }).text;
+    expect(lower).toContain("Refund Amount: ₱900");
+    expect(lower).toContain("Reason for Adjusted Amount: Shipping kept");
+    const full = render("refund_in_process", { amountReceivedCentavos: 99000, refundCentavos: 99000 }).text;
+    expect(full).toContain("Refund Amount: ₱990");
+    expect(full).not.toContain("Adjusted");
+  });
+
+  it("Email 7 on an order from before amounts were asked compares with the order total", () => {
+    const text = render("refund_in_process", { amountReceivedCentavos: null, refundCentavos: 50000, refundReason: "Partial" }).text;
+    expect(text).toContain("Reason for Adjusted Amount: Partial");
+  });
+
+  it("Email 8 shows amount sent, payout reference and the recorded date", () => {
+    const { text } = render("refund_successful", { refundCentavos: 90000, payoutReference: "GC-9981", refundedAt: new Date("2026-12-18T00:00:00+08:00") });
+    expect(text).toContain("Amount Sent: ₱900");
+    expect(text.indexOf("Payout Reference: GC-9981")).toBe(text.indexOf("Amount Sent") + "Amount Sent: ₱900\n".length);
+    expect(text).toContain("Date Sent: December 18, 2026");
+  });
+});

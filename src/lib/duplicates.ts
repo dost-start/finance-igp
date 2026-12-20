@@ -9,15 +9,21 @@ const normalized = (column: string) => sql.raw(`translate(upper(regexp_replace($
 
 export type DuplicateOrder = { id: string; orderId: string; status: OrderStatus };
 
-// Other orders whose receipt used the same reference number: the same payment may be claimed twice.
+// Other orders whose receipt used the same reference number: the same payment may be claimed twice. A receipt
+// another order replaced still counts. Each order is listed once, however many of its receipts match.
 export async function findDuplicateReferences(orderUuid: string): Promise<DuplicateOrder[]> {
   const rows = await getDb().execute<{ id: string; order_id: string; status: OrderStatus }>(sql`
+    with mine as (
+      select ${normalized("reference_number")} as ref from payment_proofs where order_uuid = ${orderUuid}
+    )
     select o.id, o.order_id, o.status
-    from payment_proofs me
-    join payment_proofs other on other.order_uuid <> me.order_uuid and ${normalized("other.reference_number")} = ${normalized("me.reference_number")}
-    join orders o on o.id = other.order_uuid
-    where me.order_uuid = ${orderUuid}
-      and length(${normalized("me.reference_number")}) >= 4
+    from orders o, mine
+    where o.id <> ${orderUuid}
+      and length(mine.ref) >= 4
+      and (
+        exists (select 1 from payment_proofs other where other.order_uuid = o.id and ${normalized("other.reference_number")} = mine.ref)
+        or exists (select 1 from replaced_receipts other where other.order_uuid = o.id and ${normalized("other.reference_number")} = mine.ref)
+      )
     order by o.created_at
     limit 10
   `);
