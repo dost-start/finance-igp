@@ -15,8 +15,8 @@ describe("status rules", () => {
   it("only reaches Payment Confirmed from Pending Payment", () => {
     for (const s of ORDER_STATUSES) expect(canTransition(s, "payment_confirmation")).toBe(s === "pending_payment");
   });
-  it("allows Canceled only after payment was confirmed, then the refund steps", () => {
-    for (const s of ORDER_STATUSES) expect(canTransition(s, "canceled")).toBe(s === "payment_confirmation");
+  it("allows Canceled any time before shipping, then the refund steps", () => {
+    for (const s of ORDER_STATUSES) expect(canTransition(s, "canceled")).toBe(["order_received", "pending_payment", "payment_rejected", "payment_confirmation", "in_production"].includes(s));
     expect(canTransition("canceled", "refund_in_process")).toBe(true);
     expect(canTransition("refund_in_process", "refund_successful")).toBe(true);
     expect(canTransition("canceled", "refund_successful")).toBe(false);
@@ -30,9 +30,15 @@ describe("status rules", () => {
     expect(nextStatuses("refund_successful")).toEqual([]);
   });
   it("keeps confirm and reject out of the generic status control", () => {
-    expect(generalNextStatuses("pending_payment")).toEqual([]);
+    expect(generalNextStatuses("pending_payment")).toEqual(["canceled"]);
     expect(generalNextStatuses("payment_confirmation")).toEqual(["in_production", "canceled"]);
-    expect(generalNextStatuses("in_production")).toEqual(["out_for_shipping"]);
+    expect(generalNextStatuses("in_production")).toEqual(["out_for_shipping", "canceled"]);
+  });
+  it("offers no refund when no money was received", () => {
+    expect(generalNextStatuses("canceled", 0)).toEqual([]);
+    expect(generalNextStatuses("canceled", 45000)).toEqual(["refund_in_process"]);
+    expect(generalNextStatuses("canceled", null)).toEqual(["refund_in_process"]); // canceled before 1.2.0
+    expect(correctionTargets("canceled", 0)).toEqual([]);
   });
   it("hides the two internal statuses from buyers", () => {
     expect(isBuyerVisible("order_received")).toBe(false);

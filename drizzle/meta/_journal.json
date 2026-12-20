@@ -64,6 +64,13 @@
       "when": 1797557928367,
       "tag": "0008_email_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797772026679,
+      "tag": "0009_release_1_2_0",
+      "breakpoints": true
     }
   ]
 }

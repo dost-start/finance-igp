@@ -12,7 +12,7 @@ import { formatPeso } from "@/lib/money";
 import { OCR_FILTERS, PAGE_SIZE, PAYMENT_STATES, attentionRank, filtersToQuery, hasFilters, parseFilters, type OrderFilters } from "@/lib/order-filters";
 import { listOrders, nextWaitingId, productOptions, waitingSummary, type OrderRow } from "@/lib/order-list";
 import { ORDER_STATUSES } from "@/db/schema";
-import { STATUS_LABEL, generalNextStatuses } from "@/lib/status";
+import { FULFILLMENT_STEPS, STATUS_LABEL, generalNextStatuses } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -187,7 +187,7 @@ function Table({ rows }: { rows: OrderRow[] }) {
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {rows.map((r) => {
             const urgent = attentionRank({ status: r.status, ocr: r.ocrResult, duplicate: r.duplicate }) < 3;
-            const movable = generalNextStatuses(r.status).length > 0;
+            const movable = generalNextStatuses(r.status).some((s) => (FULFILLMENT_STEPS as readonly string[]).includes(s));
             return (
               <tr key={r.id} className={urgent ? "bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-950/30 dark:hover:bg-amber-950/50" : "hover:bg-zinc-50 dark:hover:bg-zinc-900"}>
                 <td className={`border-l-4 px-3 py-3 align-top ${urgent ? "border-amber-400" : "border-transparent"}`}>

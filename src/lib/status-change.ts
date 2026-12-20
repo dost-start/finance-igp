@@ -6,6 +6,7 @@ import { writeAudit } from "@/lib/admin";
 import type { Admin } from "@/lib/admin-accounts";
 import { deliverMany, queueEmail } from "@/lib/email/outbox";
 import { STATUS_TEMPLATE, cleanNote, isStatusEmailStatus } from "@/lib/email/templates";
+import { detailsProblem, type OrderDetails } from "@/lib/order-details";
 import { canCorrect, generalNextStatuses } from "@/lib/status";
 import { formatAddress } from "@/lib/address";
 
@@ -30,26 +31,29 @@ export type ChangedOrder = {
 export type ChangeResult =
   | { ok: true; order: ChangedOrder }
   | { ok: false; reason: "missing" }
+  | { ok: false; reason: "details"; orderId: string; message: string } // something finance must fill in first
   | { ok: false; reason: "not_allowed"; orderId: string; from: OrderStatus };
 
-export async function changeStatus(admin: Admin, orderUuid: string, to: OrderStatus, rawNote: string | null): Promise<ChangeResult> {
+export async function changeStatus(admin: Admin, orderUuid: string, to: OrderStatus, rawNote: string | null, details: OrderDetails = {}): Promise<ChangeResult> {
   const db = getDb();
   const note = cleanNote(rawNote);
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderUuid)).limit(1);
   if (!order) return { ok: false, reason: "missing" };
-  if (!generalNextStatuses(order.status).includes(to)) return { ok: false, reason: "not_allowed", orderId: order.orderId, from: order.status };
+  if (!generalNextStatuses(order.status, order.amountReceivedCentavos).includes(to)) return { ok: false, reason: "not_allowed", orderId: order.orderId, from: order.status };
+  const problem = detailsProblem(to, { ...order, ...details }, note);
+  if (problem) return { ok: false, reason: "details", orderId: order.orderId, message: problem };
 
   const at = new Date();
   // The buyer's email is queued in the same transaction, so the status and its email are saved together.
   const moved = await db.transaction(async (tx) => {
     const updated = await tx
       .update(schema.orders)
-      .set({ status: to })
+      .set({ ...details, status: to })
       .where(and(eq(schema.orders.id, orderUuid), eq(schema.orders.status, order.status)))
       .returning({ id: schema.orders.id });
     if (updated.length === 0) return null;
     await tx.insert(schema.statusEvents).values({ orderUuid, status: to, changedBy: admin.id, note });
-    await writeAudit(tx, { adminId: admin.id, action: "status.change", orderUuid, before: { status: order.status }, after: { status: to, note } });
+    await writeAudit(tx, { adminId: admin.id, action: "status.change", orderUuid, before: { status: order.status }, after: { status: to, note, ...details } });
     const outboxId = isStatusEmailStatus(to) ? await queueEmail(tx, { orderUuid, template: STATUS_TEMPLATE[to], params: { status: to, note, at: at.toISOString() }, repeat: true }) : null;
     return { outboxId };
   });
@@ -89,9 +93,9 @@ export async function correctStatus(admin: Admin, orderUuid: string, to: OrderSt
   const reason = cleanNote(rawReason);
   if (!reason) return { ok: false, reason: "no_reason" };
   const db = getDb();
-  const [order] = await db.select({ id: schema.orders.id, status: schema.orders.status }).from(schema.orders).where(eq(schema.orders.id, orderUuid)).limit(1);
+  const [order] = await db.select({ id: schema.orders.id, status: schema.orders.status, amountReceivedCentavos: schema.orders.amountReceivedCentavos }).from(schema.orders).where(eq(schema.orders.id, orderUuid)).limit(1);
   if (!order) return { ok: false, reason: "missing" };
-  if (!canCorrect(order.status, to)) return { ok: false, reason: "not_allowed" };
+  if (!canCorrect(order.status, to, order.amountReceivedCentavos)) return { ok: false, reason: "not_allowed" };
 
   const moved = await db.transaction(async (tx) => {
     const updated = await tx

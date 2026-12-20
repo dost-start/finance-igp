@@ -11,7 +11,11 @@ import { OcrPanel } from "@/components/admin/ocr-panel";
 import { ReceiptViewer } from "@/components/admin/receipt-viewer";
 import { ReviewActions } from "@/components/admin/review-actions";
 import { StatusBadge } from "@/components/admin/status-badge";
-import { StatusControl } from "@/components/admin/status-control";
+import { CorrectedReceipt } from "@/components/admin/order/corrected-receipt";
+import { FulfillmentControls } from "@/components/admin/order/fulfillment-controls";
+import { FulfillmentRecords } from "@/components/admin/order/fulfillment-records";
+import { MoneyControls } from "@/components/admin/order/money-controls";
+import { PaymentRecords } from "@/components/admin/order/payment-records";
 import { resendConfirmation } from "@/app/admin/actions";
 import { getDb, schema } from "@/db";
 import { requireAdmin } from "@/lib/admin";
@@ -28,7 +32,7 @@ import { formatAddress } from "@/lib/address";
 import { formatPhone } from "@/lib/phone";
 import { yearLevelLabel } from "@/lib/year-level";
 import { describeSelection } from "@/lib/sticker-pack";
-import { correctionTargets, generalNextStatuses, STATUS_LABEL } from "@/lib/status";
+import { correctionTargets, FULFILLMENT_STEPS, generalNextStatuses, MONEY_STEPS, STATUS_LABEL } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Review order" };
 
@@ -36,6 +40,7 @@ const NOTICE: Record<string, string> = {
   changed: "Someone else changed this order first. Nothing was saved.",
   reason: "Choose a reason before rejecting.",
   cancel_reason: "Add the reason for canceling. The buyer reads it in the email.",
+  details: "Some details are missing, so nothing was saved. Fill in the form and try again.",
   correction_reason: "Say what went wrong before saving a correction.",
   resend_not_allowed: "A confirmation can only be resent for an order whose payment was confirmed.",
 };
@@ -91,6 +96,10 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
       .where(eq(schema.emailOutbox.orderUuid, id))
       .orderBy(asc(schema.emailOutbox.createdAt)),
   ]);
+
+  const steps = generalNextStatuses(order.status, order.amountReceivedCentavos);
+  const fulfillmentSteps = FULFILLMENT_STEPS.filter((s) => steps.includes(s));
+  const moneySteps = MONEY_STEPS.filter((s) => steps.includes(s));
 
   const canReview = order.status === "pending_payment" && !!proof;
   // Orders from before the address form (Dec 2026) have only a Google Maps link.
@@ -196,19 +205,30 @@ async function Review({ params, searchParams }: { params: PageProps<"/admin/orde
               Decision
             </h2>
             {canReview ? (
-              <div className="mt-4">
+              <div className="mt-4 space-y-6">
                 <ReviewActions orderUuid={order.id} />
+                <MoneyControls order={order} options={moneySteps} />
               </div>
             ) : order.status === "order_received" ? (
-              <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">The buyer has not uploaded a receipt yet.</p>
+              <div className="mt-3 space-y-6">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">The buyer has not uploaded a receipt yet.</p>
+                <MoneyControls order={order} options={moneySteps} />
+              </div>
             ) : (
-              <div className="mt-3">
-                <p className="mb-3 text-sm text-zinc-500 dark:text-zinc-400">Now {STATUS_LABEL[order.status]}. Next step:</p>
-                <StatusControl orderUuid={order.id} options={generalNextStatuses(order.status)} />
-                <CorrectionForm orderUuid={order.id} targets={correctionTargets(order.status)} />
+              <div className="mt-3 space-y-6">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  Now {STATUS_LABEL[order.status]}. {steps.length > 0 ? "Next step:" : "No further steps for this order."}
+                </p>
+                {order.status === "payment_rejected" && <CorrectedReceipt order={order} />}
+                <FulfillmentControls order={order} options={fulfillmentSteps} />
+                <MoneyControls order={order} options={moneySteps} />
+                <CorrectionForm orderUuid={order.id} targets={correctionTargets(order.status, order.amountReceivedCentavos)} />
               </div>
             )}
           </aside>
+
+          <PaymentRecords order={order} />
+          <FulfillmentRecords order={order} />
 
           <section aria-labelledby="items-heading" className="lift-card rounded-2xl border border-zinc-200/70 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <h2 id="items-heading" className="text-lg font-extrabold tracking-tight">

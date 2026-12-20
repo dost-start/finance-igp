@@ -11,13 +11,14 @@ import { requireAdmin, writeAudit } from "@/lib/admin";
 import { emailBudget } from "@/lib/email/budget";
 import { checkBudget } from "@/lib/email/limit";
 import { EMAIL_2, EMAIL_9, deliverOutbox, queueEmail, requeueConfirmation, retryNow } from "@/lib/email/outbox";
-import { REJECT_REASONS, STATUS_EMAIL_STATUSES, cleanNote, rejectionDeadline, type RejectReason } from "@/lib/email/templates";
-import { changeStatus, correctStatus, sendStatusEmails, type ChangedOrder } from "@/lib/status-change";
-import { canTransition, STATUS_LABEL } from "@/lib/status";
+import { REJECT_REASONS, cleanNote, rejectionDeadline, type RejectReason } from "@/lib/email/templates";
+import { changeStatus, correctStatus, sendStatusEmails } from "@/lib/status-change";
+import { canTransition } from "@/lib/status";
 import { PAID_STATUSES } from "@/lib/shop-audit";
 import { mintTrackingToken } from "@/lib/tracking";
 
 const uuid = z.uuid();
+const BULK_MAX = 100;
 
 // After a review, jump to the oldest order still waiting, so finance can work through the queue.
 async function nextPendingId(excludeId: string): Promise<string | null> {
@@ -124,6 +125,7 @@ export async function setOrderStatus(orderUuid: string, to: OrderStatus, formDat
   const result = await changeStatus(admin, orderUuid, to, note);
   if (!result.ok) {
     if (result.reason === "missing") redirect("/admin");
+    if (result.reason === "details") redirect(`/admin/orders/${orderUuid}?notice=details`);
     stale(orderUuid);
   }
   after(() => sendStatusEmails([result.order]));
@@ -142,52 +144,6 @@ export async function correctOrderStatus(orderUuid: string, formData: FormData) 
     stale(orderUuid);
   }
   redirect(`/admin/orders/${orderUuid}?done=corrected`);
-}
-
-export type BulkState = { ok: boolean; message: string; skipped?: string[] } | null;
-
-const BULK_MAX = 100;
-const BULK_TARGETS: readonly string[] = STATUS_EMAIL_STATUSES;
-
-// Move many selected orders to the same next status. Each order is checked on its own: one that
-// cannot make that move (wrong current status) is skipped and listed, the rest go through. Every
-// buyer gets the email for the new status, with the same optional note.
-export async function bulkSetStatus(_prev: BulkState, formData: FormData): Promise<BulkState> {
-  const admin = await requireAdmin();
-  const ids = [...new Set(formData.getAll("ids").map(String))];
-  const to = String(formData.get("to") ?? "");
-  const note = String(formData.get("note") ?? "");
-
-  if (ids.length === 0) return { ok: false, message: "Select at least one order first." };
-  if (ids.length > BULK_MAX) return { ok: false, message: `Select at most ${BULK_MAX} orders at a time.` };
-  if (!ids.every((id) => uuid.safeParse(id).success)) return { ok: false, message: "Something was wrong with the selection. Reload the page and try again." };
-  if (!BULK_TARGETS.includes(to)) return { ok: false, message: "Choose the status to move the orders to." };
-  if (to === "canceled" && !cleanNote(note)) return { ok: false, message: "Add the reason for canceling: the buyers see it in their email." };
-  const room = checkBudget(await emailBudget(), ids.length);
-  if (!room.ok) return { ok: false, message: room.message };
-
-  const changed: ChangedOrder[] = [];
-  const skipped: string[] = [];
-  for (const id of ids) {
-    // One order failing (a lost connection, a bad row) must not stop the rest or hide what already moved.
-    let r: Awaited<ReturnType<typeof changeStatus>>;
-    try {
-      r = await changeStatus(admin, id, to as OrderStatus, note);
-    } catch {
-      console.error("bulk status change failed for one order");
-      skipped.push("An order could not be changed because of an error. Try it again on its own page");
-      continue;
-    }
-    if (r.ok) changed.push(r.order);
-    else if (r.reason === "not_allowed") skipped.push(`${r.orderId} is ${STATUS_LABEL[r.from]}, which cannot move to ${STATUS_LABEL[to as OrderStatus]}`);
-    else skipped.push("An order in the selection no longer exists");
-  }
-  if (changed.length > 0) after(() => sendStatusEmails(changed));
-  revalidatePath("/admin");
-
-  const label = STATUS_LABEL[to as OrderStatus];
-  const head = changed.length > 0 ? `${changed.length} ${changed.length === 1 ? "order" : "orders"} moved to ${label}. Buyers are being emailed.` : "No orders were changed.";
-  return { ok: changed.length > 0, message: skipped.length > 0 ? `${head} ${skipped.length} skipped.` : head, skipped };
 }
 
 // Resend confirmation: for a buyer whose Email 2 never arrived (or who lost it). Only the tracking

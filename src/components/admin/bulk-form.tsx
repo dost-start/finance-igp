@@ -2,9 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState, startTransition, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { bulkSetStatus, type BulkState } from "@/app/admin/actions";
-import { STATUS_EMAIL_STATUSES } from "@/lib/email/templates";
-import { STATUS_LABEL } from "@/lib/status";
+import { bulkSetStatus, type BulkState } from "@/app/admin/fulfillment-actions";
+import { FULFILLMENT_STEPS, STATUS_LABEL } from "@/lib/status";
 
 function Apply({ count }: { count: number }) {
   const { pending } = useFormStatus();
@@ -61,7 +60,7 @@ export function BulkForm({ children }: { children: ReactNode }) {
               <option value="" disabled>
                 Choose a status
               </option>
-              {STATUS_EMAIL_STATUSES.map((s) => (
+              {FULFILLMENT_STEPS.map((s) => (
                 <option key={s} value={s}>
                   {STATUS_LABEL[s]}
                 </option>
@@ -70,7 +69,7 @@ export function BulkForm({ children }: { children: ReactNode }) {
           </div>
           <div>
             <label htmlFor="bulk-note" className="text-sm font-medium">
-              Note for the buyers <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional; required to cancel)</span>
+              Note for the buyers <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span>
             </label>
             <input id="bulk-note" name="note" maxLength={300} autoComplete="off" className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950" />
           </div>

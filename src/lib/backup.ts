@@ -16,6 +16,7 @@ async function snapshot() {
     orders: await db.select().from(schema.orders),
     order_items: await db.select().from(schema.orderItems),
     payment_proofs: await db.select().from(schema.paymentProofs),
+    replaced_receipts: await db.select().from(schema.replacedReceipts),
     status_events: await db.select().from(schema.statusEvents),
     products: await db.select().from(schema.products),
     payment_channels: await db.select().from(schema.paymentChannels),

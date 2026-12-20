@@ -84,7 +84,7 @@ async function render(template: string, order: Order, params: OutboxParams, toke
   if (template === EMAIL_1) {
     return {
       content: renderEmail1(
-        { buyerName: order.buyerName, items: await itemsFor(order.id), totalCentavos: order.totalCentavos, universityAddress: order.universityAddress, homeAddress: formatAddress(order), homeLandmark: order.homeLandmark },
+        { submissionReference: order.submissionReference, buyerName: order.buyerName, items: await itemsFor(order.id), totalCentavos: order.totalCentavos, universityAddress: order.universityAddress, homeAddress: formatAddress(order), homeLandmark: order.homeLandmark },
         ticket,
       ),
     };
@@ -101,7 +101,7 @@ async function render(template: string, order: Order, params: OutboxParams, toke
   if (template === EMAIL_9) {
     const reason = (REJECT_REASONS as readonly string[]).includes(params.reason ?? "") ? (params.reason as RejectReason) : null;
     if (!reason || !params.deadline) return null;
-    return { content: renderEmail9({ buyerName: order.buyerName, reason, deadline: new Date(params.deadline) }, ticket) };
+    return { content: renderEmail9({ buyerName: order.buyerName, submissionReference: order.submissionReference, reason, deadline: new Date(params.deadline) }, ticket) };
   }
   if (params.status && isStatusEmailStatus(params.status)) {
     const content = renderStatusEmail(
@@ -115,6 +115,17 @@ async function render(template: string, order: Order, params: OutboxParams, toke
         homeLandmark: order.homeLandmark,
         note: params.note ?? null,
         at: params.at ? new Date(params.at) : new Date(),
+        submissionReference: order.submissionReference,
+        items: await itemsFor(order.id),
+        productionBatch: order.productionBatch,
+        courier: order.courier,
+        trackingNumber: order.trackingNumber,
+        trackingLink: order.trackingLink,
+        amountReceivedCentavos: order.amountReceivedCentavos,
+        refundCentavos: order.refundCentavos,
+        refundReason: order.refundReason,
+        payoutReference: order.payoutReference,
+        refundedAt: order.refundedAt,
       },
       ticket,
     ).content;
