@@ -2,6 +2,14 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.6: Smoother admin (2026-12-21)
+
+### Changed
+
+- Every admin button presses in slightly when tapped and eases back, and colours fade on hover.
+- On Shop audit the order table fades in with its rows one after another, and the filter count and Clear link pop in when a filter is on.
+- All of this is skipped on devices set to reduce motion.
+
 ## 1.2.5: A cleaner Shop audit (2026-12-21)
 
 ### Changed

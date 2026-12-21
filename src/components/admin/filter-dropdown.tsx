@@ -46,7 +46,7 @@ export function FilterDropdown({ count, children }: { count: number; children: R
             closeDropdown(ref.current);
           }
         }}
-        className="flex h-10 shrink-0 cursor-pointer list-none items-center gap-2 rounded-full border border-zinc-300 bg-white px-3 sm:px-4 text-sm font-semibold text-zinc-700 transition-colors hover:border-zinc-400 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 group-open:border-brand-yellow group-open:bg-brand-yellow group-open:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:text-white dark:group-open:text-zinc-950 [&::-webkit-details-marker]:hidden"
+        className="flex h-10 shrink-0 cursor-pointer list-none items-center gap-2 rounded-full border border-zinc-300 bg-white px-3 sm:px-4 text-sm font-semibold text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 group-open:border-brand-yellow group-open:bg-brand-yellow group-open:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:text-white dark:group-open:text-zinc-950 [&::-webkit-details-marker]:hidden"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="size-[1.1rem]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3.5 4.5h13l-5 6v4.5l-3 1.5v-6l-5-6Z" />
@@ -54,7 +54,7 @@ export function FilterDropdown({ count, children }: { count: number; children: R
         <span className="hidden sm:inline">Filters</span>
         <span className="sr-only sm:hidden">Filters</span>
         {count > 0 && (
-          <span className="grid min-w-5 place-items-center rounded-full bg-zinc-950 px-1.5 text-xs font-bold text-white tabular-nums dark:bg-white dark:text-zinc-950">
+          <span className="audit-pop grid min-w-5 place-items-center rounded-full bg-zinc-950 px-1.5 text-xs font-bold text-white tabular-nums dark:bg-white dark:text-zinc-950">
             <span className="sr-only">, </span>
             {count}
             <span className="sr-only"> on</span>
