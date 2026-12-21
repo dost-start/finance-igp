@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
 import { createDb } from "@/db/client";
 import { orders, products } from "@/db/schema";
+import { decideAdminGate, GATE_COOKIE, GATE_MAX_AGE, SESSION_COOKIES } from "@/lib/admin-gate";
 import { createSlugCache } from "@/lib/slug-cache";
 import { TOKEN_SHAPE } from "@/lib/tracking-view";
 
@@ -28,15 +29,33 @@ const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const SLUG_SHAPE = /^[a-z0-9-]{1,80}$/;
 const FILE_EXTENSION = /\.[a-z0-9]{2,5}$/i;
 
-const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
-
 export async function proxy(request: NextRequest) {
-  // Admin area, first gate: no session cookie at all means straight to sign-in with a real
-  // redirect. This is only a quick check. Every admin page, action and file route still verifies
-  // the session against the admin_accounts table.
+  // Admin area: hidden behind the secret sign-in link (see src/lib/admin-gate.ts), then a quick
+  // session-cookie check. Every admin page, action and file route still verifies the session
+  // against the admin_accounts table.
   if (request.nextUrl.pathname.startsWith("/admin")) {
-    if (request.nextUrl.pathname === "/admin/signin" || SESSION_COOKIES.some((c) => request.cookies.has(c))) return NextResponse.next();
-    return NextResponse.redirect(new URL("/admin/signin", request.url));
+    const decision = await decideAdminGate({
+      pathname: request.nextUrl.pathname,
+      linkKey: request.nextUrl.searchParams.get("k"),
+      gateCookie: request.cookies.get(GATE_COOKIE)?.value,
+      hasSessionCookie: SESSION_COOKIES.some((c) => request.cookies.has(c)),
+      key: process.env.ADMIN_SIGNIN_KEY,
+    });
+    if (decision.action === "next") return NextResponse.next();
+    if (decision.action === "redirect-signin") return NextResponse.redirect(new URL("/admin/signin", request.url));
+    if (decision.action === "open-gate") {
+      const clean = new URL("/admin/signin", request.url);
+      const response = NextResponse.redirect(clean, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+      response.cookies.set(GATE_COOKIE, decision.cookieValue, {
+        httpOnly: true,
+        secure: request.nextUrl.protocol === "https:",
+        sameSite: "lax",
+        path: "/admin",
+        maxAge: GATE_MAX_AGE,
+      });
+      return response;
+    }
+    return NextResponse.rewrite(new URL("/not-found-404", request.url), { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   // Tracking links carry a 64-character hex token. Anything else is a real 404 without touching the database.

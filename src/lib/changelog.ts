@@ -11,6 +11,16 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.7",
+    date: "2026-12-21",
+    title: "Hidden admin",
+    changes: [
+      { kind: "changed", text: "The admin area is hidden from the public: every /admin address, the sign-in page included, shows the ordinary \"page not found\" page." },
+      { kind: "added", text: "Admins open sign-in through a private link from the Technology team. The browser remembers it for 90 days, so signing out or an expired session leads back to sign-in as before." },
+      { kind: "changed", text: "Admins who are already signed in see no change." },
+    ],
+  },
+  {
     version: "1.2.6",
     date: "2026-12-21",
     title: "Smoother admin",
