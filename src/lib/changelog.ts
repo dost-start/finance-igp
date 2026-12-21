@@ -11,6 +11,16 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.5",
+    date: "2026-12-21",
+    title: "A cleaner Shop audit",
+    changes: [
+      { kind: "changed", text: "Shop audit has one row of tools beside the order count: a search box, a Filters button and Export CSV. The filters open in a small panel instead of a big box at the top." },
+      { kind: "changed", text: "The Filters button shows how many filters are on, and a Clear link appears next to it." },
+      { kind: "changed", text: "The note under the Shop audit title is gone." },
+    ],
+  },
+  {
     version: "1.2.4",
     date: "2026-12-21",
     title: "A simpler product page",

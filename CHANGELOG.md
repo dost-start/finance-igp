@@ -2,6 +2,14 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.5: A cleaner Shop audit (2026-12-21)
+
+### Changed
+
+- Shop audit has one row of tools beside the order count: a search box, a Filters button and Export CSV. The filters open in a small panel instead of a big box at the top.
+- The Filters button shows how many filters are on, and a Clear link appears next to it.
+- The note under the Shop audit title is gone.
+
 ## 1.2.4: A simpler product page (2026-12-21)
 
 ### Changed

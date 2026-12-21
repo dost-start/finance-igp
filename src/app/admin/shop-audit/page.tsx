@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterDropdown } from "@/components/admin/filter-dropdown";
 import { LoadingSkeleton } from "@/components/admin/loading-skeleton";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
@@ -13,13 +14,22 @@ import { AUDIT_COLUMNS, REGION_OPTIONS, TRACKING, auditQuery, hasAuditFilters, p
 
 export const metadata: Metadata = { title: "Shop audit" };
 
-const fieldClass = "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950";
-const primaryButton = "rounded-full bg-sky-800 px-4 py-2 text-sm font-bold text-white transition hover:bg-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700";
+const fieldClass =
+  "mt-1.5 block h-11 w-full min-w-0 appearance-none rounded-xl border border-zinc-300 bg-white pr-9 pl-3.5 text-sm outline-none transition focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950 dark:[color-scheme:dark]";
 
+function Chevron() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="pointer-events-none absolute right-3 bottom-3.5 size-4 text-zinc-500">
+      <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" clipRule="evenodd" />
+    </svg>
+  );
+}
+
+// Search on its own, the rest behind a Filters button. One GET form, so the view lives in the address.
 function Filters({ f, products }: { f: ShopAuditFilters; products: { id: string; name: string }[] }) {
   const select = (id: string, name: string, label: string, value: string | undefined, options: { value: string; label: string }[]) => (
-    <div>
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="relative">
+      <label htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
       <select id={id} name={name} defaultValue={value ?? ""} className={fieldClass}>
@@ -30,39 +40,57 @@ function Filters({ f, products }: { f: ShopAuditFilters; products: { id: string;
           </option>
         ))}
       </select>
+      <Chevron />
     </div>
   );
+  const on = [f.tracking, f.region, f.product, f.ocr].filter(Boolean).length + (f.duplicate ? 1 : 0);
   return (
-    <form method="get" action="/admin/shop-audit" className="mt-6 lift-card rounded-2xl border border-zinc-200/70 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <label htmlFor="a-q" className="text-sm font-medium">
-            Search
-          </label>
-          <input id="a-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="Order ID, name, email, reference" autoComplete="off" className={fieldClass} />
-        </div>
-        {select("a-tracking", "tracking", "Tracking status", f.tracking, TRACKING.map((t) => ({ value: t.key, label: t.label })))}
-        {select("a-region", "region", "Region", f.region, REGION_OPTIONS)}
-        {select("a-product", "product", "Product", f.product, products.map((p) => ({ value: p.id, label: p.name })))}
-        {select("a-ocr", "ocr", "Receipt reading", f.ocr, OCR_FILTERS.map((o) => ({ value: o.key, label: o.label })))}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="duplicate" value="1" defaultChecked={f.duplicate} className="size-4" />
-          Only reused reference numbers
+    <form method="get" action="/admin/shop-audit" className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+      <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+        <label htmlFor="a-q" className="sr-only">
+          Search
         </label>
-        <button type="submit" className={primaryButton}>
-          Apply filters
-        </button>
-        {hasAuditFilters(f) && (
-          <Link href="/admin/shop-audit" className="text-sm underline underline-offset-4">
-            Clear filters
-          </Link>
-        )}
-        <a href={`/api/admin/shop-audit/export${auditQuery(f, { page: 1 })}`} className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800">
-          Export CSV
-        </a>
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-zinc-500" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+          <circle cx="8.75" cy="8.75" r="5.25" />
+          <path d="m12.75 12.75 3.75 3.75" />
+        </svg>
+        <input
+          id="a-q"
+          name="q"
+          type="search"
+          defaultValue={f.q ?? ""}
+          placeholder="Search orders"
+          title="Order ID, name, email or reference"
+          autoComplete="off"
+          className="h-10 w-full rounded-full border border-zinc-300 bg-white pr-4 pl-10 text-sm outline-none transition hover:border-zinc-400 focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950"
+        />
       </div>
+      {/* Pressing Enter in the search box sends the form. */}
+      <button type="submit" className="sr-only">
+        Search
+      </button>
+      <FilterDropdown count={on}>
+        <div className="grid gap-3">
+          {select("a-tracking", "tracking", "Tracking status", f.tracking, TRACKING.map((t) => ({ value: t.key, label: t.label })))}
+          {select("a-region", "region", "Region", f.region, REGION_OPTIONS)}
+          {select("a-product", "product", "Product", f.product, products.map((p) => ({ value: p.id, label: p.name })))}
+          {select("a-ocr", "ocr", "Receipt reading", f.ocr, OCR_FILTERS.map((o) => ({ value: o.key, label: o.label })))}
+          <label className="mt-1 flex items-center gap-2.5 text-sm">
+            <input type="checkbox" name="duplicate" value="1" defaultChecked={f.duplicate} className="size-4 accent-sky-800" />
+            Only reused reference numbers
+          </label>
+        </div>
+        <div className="mt-4 flex justify-end border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <button type="submit" className="inline-flex h-10 items-center rounded-full bg-sky-800 px-5 text-sm font-bold text-white transition hover:bg-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
+            Apply filters
+          </button>
+        </div>
+      </FilterDropdown>
+      {hasAuditFilters(f) && (
+        <Link href="/admin/shop-audit" className="inline-flex h-10 shrink-0 items-center px-1 text-sm font-medium text-zinc-600 underline underline-offset-4 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
+          Clear
+        </Link>
+      )}
     </form>
   );
 }
@@ -148,13 +176,25 @@ async function ShopAudit({ searchParams }: { searchParams: PageProps<"/admin/sho
   return (
     <>
       <h1 className="text-3xl font-extrabold tracking-tight">Shop audit</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-        Every paid order, oldest first. Read-only: to change an order, open it from the Orders page. Canceled and refunded orders are not listed.
-      </p>
-      <Filters f={f} products={products} />
-      <h2 className="mt-8 text-xl font-extrabold tracking-tight">
-        {hasAuditFilters(f) ? "Matching paid orders" : "Paid orders"} ({total})
-      </h2>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-extrabold tracking-tight">
+          {hasAuditFilters(f) ? "Matching paid orders" : "Paid orders"} ({total})
+        </h2>
+        <div className="relative flex w-full items-center gap-2 sm:w-auto">
+          <Filters f={f} products={products} />
+          <a
+            href={`/api/admin/shop-audit/export${auditQuery(f, { page: 1 })}`}
+            aria-label="Export CSV"
+            title="Download these orders as a CSV file"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 text-sm font-semibold transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 sm:px-4 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 3.5v9m0 0-3.5-3.5M10 12.5l3.5-3.5M4 14.5v2h12v-2" />
+            </svg>
+            <span className="hidden sm:inline">Export CSV</span>
+          </a>
+        </div>
+      </div>
       <div className="mt-3">{rows.length > 0 ? <Table rows={rows} /> : <p className="rounded-2xl border-2 border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">{total > 0 ? "This page is past the last one." : "No paid orders match."}</p>}</div>
       <Pager f={f} total={total} />
     </>
