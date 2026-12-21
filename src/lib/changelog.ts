@@ -11,6 +11,17 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.3",
+    date: "2026-12-21",
+    title: "A tidier Products page",
+    changes: [
+      { kind: "changed", text: "The Products list is simpler: no intro text, Add a product sits beside the title, and the category tabs match the rest of the admin." },
+      { kind: "changed", text: "The list no longer repeats sizes on every row. A product only gets a short note when one of its sizes is sold out." },
+      { kind: "changed", text: "Stickers lists the three sticker sheets only. Single stickers and the old pick-5 pack are no longer sold, so they are left out." },
+      { kind: "changed", text: "Only apparel asks for sizes. Pins, lanyards, bags and sticker sheets skip the Sizes step when you add or edit them." },
+    ],
+  },
+  {
     version: "1.2.2",
     date: "2026-12-21",
     title: "A clearer Data page",

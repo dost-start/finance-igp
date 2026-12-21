@@ -2,6 +2,15 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.3: A tidier Products page (2026-12-21)
+
+### Changed
+
+- The Products list is simpler: no intro text, Add a product sits beside the title, and the category tabs match the rest of the admin.
+- The list no longer repeats sizes on every row. A product only gets a short note when one of its sizes is sold out.
+- Stickers lists the three sticker sheets only. Single stickers and the old pick-5 pack are no longer sold, so they are left out.
+- Only apparel asks for sizes. Pins, lanyards, bags and sticker sheets skip the Sizes step when you add or edit them.
+
 ## 1.2.2: A clearer Data page (2026-12-21)
 
 ### Changed
