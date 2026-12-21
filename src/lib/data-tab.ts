@@ -42,8 +42,11 @@ const daysInMonth = (month: string) => {
 
 export function parseDataFilters(params: Params, now = new Date()): DataFilters {
   const monthIn = one(params.month);
-  const month = monthIn && MONTH.test(monthIn) ? monthIn : manilaDate(now).slice(0, 7);
-  const weekNum = Number(one(params.week));
+  const today = manilaDate(now);
+  const month = monthIn && MONTH.test(monthIn) ? monthIn : today.slice(0, 7);
+  // A bare /admin/data opens on this week, one point per day; picking "Whole month" sends week= and shows the month.
+  const bare = [params.month, params.week, params.from, params.to].every((v) => v === undefined);
+  const weekNum = bare ? Math.min(5, Math.floor((Number(today.slice(8, 10)) - 1) / 7) + 1) : Number(one(params.week));
   // Week 5 needs a 29th: February in a non-leap year has none, so it shows the whole month instead.
   const week = Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= 5 && (weekNum - 1) * 7 < daysInMonth(month) ? weekNum : null;
   let from = one(params.from);
@@ -61,6 +64,30 @@ export function weekBounds(month: string, week: number): { first: string; last: 
   const lastDay = week === 5 ? last : Math.min(week * 7, last);
   const pad = (n: number) => String(n).padStart(2, "0");
   return { first: `${month}-${pad(firstDay)}`, last: `${month}-${pad(lastDay)}` };
+}
+
+// The week (or, for a whole-month view, the month) before or after the one on show, for the arrows beside the
+// chart. Weeks roll over into the next or previous month; February in a non-leap year has no week 5. A custom
+// range has no neighbour, so it returns null.
+export function shiftPeriod(f: DataFilters, dir: -1 | 1): DataFilters | null {
+  if (f.from && f.to) return null;
+  const [y, m] = f.month.split("-").map(Number);
+  const monthAt = (delta: number) => {
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  };
+  const lastWeek = (month: string) => (daysInMonth(month) >= 29 ? 5 : 4);
+  if (!f.week) return { month: monthAt(dir), week: null, from: null, to: null };
+  let week = f.week + dir;
+  let month = f.month;
+  if (week < 1) {
+    month = monthAt(-1);
+    week = lastWeek(month);
+  } else if (week > lastWeek(f.month)) {
+    month = monthAt(1);
+    week = 1;
+  }
+  return { month, week, from: null, to: null };
 }
 
 function monthName(month: string): string {
@@ -85,7 +112,12 @@ export function dataRange(f: DataFilters): DataRange {
     label = first === last ? shortDate(first) : `${shortDate(first)} to ${shortDate(last)}`;
   } else if (f.week) {
     ({ first, last } = weekBounds(f.month, f.week));
-    label = `Week ${f.week} of ${monthName(f.month)} (${shortDate(first)} to ${shortDate(last)})`;
+    // Short, like "Dec 15 – 21, 2026".
+    const [y, m] = f.month.split("-").map(Number);
+    const mon = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-PH", { month: "short", timeZone: "UTC" });
+    const a = Number(first.slice(8, 10));
+    const b = Number(last.slice(8, 10));
+    label = `${mon} ${a === b ? a : `${a} – ${b}`}, ${y}`;
   } else {
     first = `${f.month}-01`;
     last = `${f.month}-${String(daysInMonth(f.month)).padStart(2, "0")}`;

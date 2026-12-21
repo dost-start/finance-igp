@@ -2,6 +2,16 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.2: A clearer Data page (2026-12-21)
+
+### Changed
+
+- The Data page opens on this week, one bar per day. The arrows beside the dates step a week back or forward (a month, in the whole-month view).
+- The date picker sits behind the filter button next to the dates, and shows one way of picking at a time: by month or custom dates.
+- Paid orders per day are bars instead of a line, in a shorter chart. Point at a bar to see its count.
+- Days that haven't happened yet show as dashed outlines instead of zero, and today is marked.
+- Short animations when the page loads, the dates change or the filter opens. They are off for people whose device asks for less motion.
+
 ## 1.2.1: Steadier shop header, and scroll the receipt with the keyboard (2026-12-20)
 
 ### Fixed
