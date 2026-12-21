@@ -2,6 +2,17 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.7: Hidden admin (2026-12-21)
+
+### Added
+
+- Admins open sign-in through a private link from the Technology team. The browser remembers it for 90 days, so signing out or an expired session leads back to sign-in as before.
+
+### Changed
+
+- The admin area is hidden from the public: every /admin address, the sign-in page included, shows the ordinary "page not found" page.
+- Admins who are already signed in see no change.
+
 ## 1.2.6: Smoother admin (2026-12-21)
 
 ### Changed
