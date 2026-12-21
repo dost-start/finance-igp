@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { dataQuery, dataRange, manilaDate, manilaDayStart, parseDataFilters, summarize, weekBounds, type DataItem, type DataOrder } from "./data-tab";
+import { dataQuery, dataRange, manilaDate, manilaDayStart, parseDataFilters, shiftPeriod, summarize, weekBounds, type DataItem, type DataOrder } from "./data-tab";
 
 const now = new Date("2027-01-15T04:00:00Z");
 
 describe("data tab filters", () => {
   it("defaults to the current Manila month, whole month", () => {
-    expect(parseDataFilters({}, new Date("2027-01-31T17:00:00Z"))).toEqual({ month: "2027-02", week: null, from: null, to: null });
+    expect(parseDataFilters({}, new Date("2027-01-31T17:00:00Z"))).toEqual({ month: "2027-02", week: 1, from: null, to: null });
     expect(parseDataFilters({}, now).month).toBe("2027-01");
+  });
+
+  it("opens on this week when nothing is picked, and on the whole month when the week is left empty", () => {
+    expect(parseDataFilters({}, new Date("2027-01-15T04:00:00Z")).week).toBe(3);
+    expect(parseDataFilters({}, new Date("2027-01-30T04:00:00Z")).week).toBe(5);
+    expect(parseDataFilters({ month: "2027-01", week: "" }, now).week).toBeNull();
+    expect(parseDataFilters({ month: "2027-01" }, now).week).toBeNull();
   });
 
   it("takes a week 1-5 and ignores anything else", () => {
@@ -43,7 +50,7 @@ describe("weeks of a month", () => {
   it("lists every Manila day of the range", () => {
     const r = dataRange({ month: "2027-01", week: 2, from: null, to: null });
     expect(r.days).toEqual(["2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14"]);
-    expect(r.label).toContain("Week 2 of January 2027");
+    expect(r.label).toBe("Jan 8 – 14, 2027");
     expect(dataRange({ month: "2027-01", week: null, from: null, to: null }).days).toHaveLength(31);
   });
 
@@ -96,5 +103,22 @@ describe("summarize", () => {
   it("writes the filters back as a query", () => {
     expect(dataQuery({ month: "2027-01", week: 2, from: null, to: null })).toBe("?month=2027-01&week=2");
     expect(dataQuery({ month: "2027-01", week: null, from: "2027-01-01", to: "2027-01-05" })).toBe("?from=2027-01-01&to=2027-01-05");
+  });
+});
+
+describe("shiftPeriod", () => {
+  const wk = (month: string, week: number | null) => ({ month, week, from: null, to: null });
+  it("steps a week, rolling into the next or previous month", () => {
+    expect(shiftPeriod(wk("2026-12", 3), 1)).toEqual(wk("2026-12", 4));
+    expect(shiftPeriod(wk("2026-12", 5), 1)).toEqual(wk("2027-01", 1));
+    expect(shiftPeriod(wk("2027-01", 1), -1)).toEqual(wk("2026-12", 5));
+    expect(shiftPeriod(wk("2027-03", 1), -1)).toEqual(wk("2027-02", 4));
+    expect(shiftPeriod(wk("2027-02", 4), 1)).toEqual(wk("2027-03", 1));
+    expect(shiftPeriod(wk("2028-02", 4), 1)).toEqual(wk("2028-02", 5));
+  });
+  it("steps a whole month by a month, and leaves a custom range alone", () => {
+    expect(shiftPeriod(wk("2026-12", null), 1)).toEqual(wk("2027-01", null));
+    expect(shiftPeriod(wk("2026-01", null), -1)).toEqual(wk("2025-12", null));
+    expect(shiftPeriod({ month: "2026-12", week: null, from: "2026-12-01", to: "2026-12-05" }, 1)).toBeNull();
   });
 });

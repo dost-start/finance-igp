@@ -11,6 +11,18 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.2",
+    date: "2026-12-21",
+    title: "A clearer Data page",
+    changes: [
+      { kind: "changed", text: "The Data page opens on this week, one bar per day. The arrows beside the dates step a week back or forward (a month, in the whole-month view)." },
+      { kind: "changed", text: "The date picker sits behind the filter button next to the dates, and shows one way of picking at a time: by month or custom dates." },
+      { kind: "changed", text: "Paid orders per day are bars instead of a line, in a shorter chart. Point at a bar to see its count." },
+      { kind: "changed", text: "Days that haven't happened yet show as dashed outlines instead of zero, and today is marked." },
+      { kind: "changed", text: "Short animations when the page loads, the dates change or the filter opens. They are off for people whose device asks for less motion." },
+    ],
+  },
+  {
     version: "1.2.1",
     date: "2026-12-20",
     title: "Steadier shop header, and scroll the receipt with the keyboard",
