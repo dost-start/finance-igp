@@ -11,6 +11,16 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.4",
+    date: "2026-12-21",
+    title: "A simpler product page",
+    changes: [
+      { kind: "changed", text: "Adding or editing a product is one card instead of four numbered steps. On a wide screen the details sit on the left and the photos on the right, so most products fit on one screen." },
+      { kind: "changed", text: "Sizes are chips: tap one to mark it sold out, tap the x to remove it, and add a missing size with its + button or the Other box." },
+      { kind: "changed", text: "On sale, Save and Cancel sit in one bar under the form." },
+    ],
+  },
+  {
     version: "1.2.3",
     date: "2026-12-21",
     title: "A tidier Products page",
