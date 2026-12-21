@@ -62,7 +62,7 @@ function Filters({ f, products }: { f: ShopAuditFilters; products: { id: string;
           placeholder="Search orders"
           title="Order ID, name, email or reference"
           autoComplete="off"
-          className="h-10 w-full rounded-full border border-zinc-300 bg-white pr-4 pl-10 text-sm outline-none transition hover:border-zinc-400 focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950"
+          className="h-10 w-full rounded-full border border-zinc-300 bg-white pr-4 pl-10 text-sm outline-none transition duration-150 ease-out hover:border-zinc-400 focus-visible:border-brand-blue focus-visible:ring-4 focus-visible:ring-brand-blue/25 dark:border-zinc-700 dark:bg-zinc-950"
         />
       </div>
       {/* Pressing Enter in the search box sends the form. */}
@@ -81,13 +81,13 @@ function Filters({ f, products }: { f: ShopAuditFilters; products: { id: string;
           </label>
         </div>
         <div className="mt-4 flex justify-end border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <button type="submit" className="inline-flex h-10 items-center rounded-full bg-sky-800 px-5 text-sm font-bold text-white transition hover:bg-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
+          <button type="submit" className="inline-flex h-10 items-center rounded-full bg-sky-800 px-5 text-sm font-bold text-white hover:bg-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
             Apply filters
           </button>
         </div>
       </FilterDropdown>
       {hasAuditFilters(f) && (
-        <Link href="/admin/shop-audit" className="inline-flex h-10 shrink-0 items-center px-1 text-sm font-medium text-zinc-600 underline underline-offset-4 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
+        <Link href="/admin/shop-audit" className="audit-pop inline-flex h-10 shrink-0 items-center px-1 text-sm font-medium text-zinc-600 underline underline-offset-4 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
           Clear
         </Link>
       )}
@@ -113,7 +113,7 @@ function Table({ rows }: { rows: AuditRow[] }) {
   // Words wrap at spaces; emails and references (one long word) may wrap anywhere so the table can shrink.
   const words = `${cell} break-words`;
   return (
-    <div className="overflow-x-auto lift-card rounded-2xl border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="audit-card overflow-x-auto lift-card rounded-2xl border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900">
       <table className="w-full min-w-[56rem] text-left text-[13px] lg:min-w-0">
         <thead className="bg-zinc-50 text-xs text-zinc-500 uppercase dark:bg-zinc-900 dark:text-zinc-400">
           <tr>
@@ -125,8 +125,8 @@ function Table({ rows }: { rows: AuditRow[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {rows.map((r) => (
-            <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900">
+          {rows.map((r, i) => (
+            <tr key={r.id} style={{ "--i": i } as React.CSSProperties} className="audit-row transition-colors duration-150 hover:bg-zinc-50 dark:hover:bg-zinc-900">
               <td className={`${cell} whitespace-nowrap font-mono`}>
                 <Link href={`/admin/orders/${r.id}`} className="underline underline-offset-4">
                   {r.orderId}
@@ -186,7 +186,7 @@ async function ShopAudit({ searchParams }: { searchParams: PageProps<"/admin/sho
             href={`/api/admin/shop-audit/export${auditQuery(f, { page: 1 })}`}
             aria-label="Export CSV"
             title="Download these orders as a CSV file"
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 text-sm font-semibold transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 sm:px-4 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 text-sm font-semibold hover:border-zinc-400 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 sm:px-4 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 3.5v9m0 0-3.5-3.5M10 12.5l3.5-3.5M4 14.5v2h12v-2" />

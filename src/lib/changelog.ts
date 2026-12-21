@@ -11,6 +11,16 @@ const KIND_ORDER: ChangeKind[] = ["added", "changed", "fixed", "removed", "secur
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.6",
+    date: "2026-12-21",
+    title: "Smoother admin",
+    changes: [
+      { kind: "changed", text: "Every admin button presses in slightly when tapped and eases back, and colours fade on hover." },
+      { kind: "changed", text: "On Shop audit the order table fades in with its rows one after another, and the filter count and Clear link pop in when a filter is on." },
+      { kind: "changed", text: "All of this is skipped on devices set to reduce motion." },
+    ],
+  },
+  {
     version: "1.2.5",
     date: "2026-12-21",
     title: "A cleaner Shop audit",
