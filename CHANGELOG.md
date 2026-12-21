@@ -2,6 +2,14 @@
 
 What changed in each version of the START: COLLECTIONS shop, newest first. Versions follow major.minor.patch: a new sprint raises the middle number, a fix or polish raises the last. This file is generated from `src/lib/changelog.ts` (run `npm run changelog`); edit that file, not this one.
 
+## 1.2.4: A simpler product page (2026-12-21)
+
+### Changed
+
+- Adding or editing a product is one card instead of four numbered steps. On a wide screen the details sit on the left and the photos on the right, so most products fit on one screen.
+- Sizes are chips: tap one to mark it sold out, tap the x to remove it, and add a missing size with its + button or the Other box.
+- On sale, Save and Cancel sit in one bar under the form.
+
 ## 1.2.3: A tidier Products page (2026-12-21)
 
 ### Changed
