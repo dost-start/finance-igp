@@ -34,7 +34,7 @@ async function Edit({ params }: { params: PageProps<"/admin/products/[id]">["par
       <p className="mt-2 text-zinc-600 dark:text-zinc-400">
         Address in the shop: <span className="font-mono">/products/{product.slug}</span>
       </p>
-      <ProductForm productId={product.id} initial={{ name: product.name, priceCentavos: product.priceCentavos, active: product.active, sizes: product.sizes, photos: photosToText(product.images) }} />
+      <ProductForm productId={product.id} initial={{ name: product.name, priceCentavos: product.priceCentavos, active: product.active, sizes: product.sizes, photos: photosToText(product.images), productType: product.productType }} />
     </>
   );
 }

@@ -21,7 +21,7 @@ let storeRowExisted = true;
 test.beforeAll(async () => {
   storeRowExisted = (await sql`select 1 from store_settings where key = 'store_locked'`).length > 0;
   await sql`insert into admin_accounts (name, email, role, active) values ('E2E finance', ${FINANCE}, 'finance', true), ('E2E tech', ${TECH}, 'tech', true)`;
-  await sql`insert into products (slug, name, product_type, price_centavos, sizes, images, active, sort_order) values (${SLUG}, 'E2E Product', 'pin', 5000, '[{"size":"One size","available":true}]'::jsonb, '[]'::jsonb, false, 9999)`;
+  await sql`insert into products (slug, name, product_type, price_centavos, sizes, images, active, sort_order) values (${SLUG}, 'E2E Product', 'tshirt', 5000, '[{"size":"One size","available":true}]'::jsonb, '[]'::jsonb, false, 9999)`;
   await sql`delete from orders where id = ${ORDER_UUID}`;
   await sql`insert into orders (id, order_id, region_code, buyer_name, university, university_address, home_address_link, home_landmark, contact_number, contact_last4, email, total_centavos, status) values (${ORDER_UUID}, 'R13999971', '13', 'E2E Extras', 'U', 'addr', 'https://maps.google.com/x', 'lm', '09171234567', '4567', ${BUYER}, 5000, 'order_received')`;
 });

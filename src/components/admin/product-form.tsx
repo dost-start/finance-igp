@@ -7,6 +7,7 @@ import { createProduct, saveProduct, type ProductFormState } from "@/app/admin/e
 import type { ProductSize } from "@/db/schema";
 import { downscaleImage } from "@/lib/image-resize";
 import { MAX_PHOTOS, MAX_SIZES, PRODUCT_TYPES, parsePhotos, slugify } from "@/lib/product-edit";
+import { shelfOf } from "@/lib/shelves";
 
 // Big fields (16px text, 48px tall) so they are easy to hit and to type in, on a phone as well as a laptop.
 const inputClass =
@@ -76,7 +77,9 @@ const SEND_AS_IS_BYTES = 3_500_000;
 let photoKey = 0;
 const nextKey = () => `photo-${++photoKey}`;
 
-type Initial = { name: string; priceCentavos: number; active: boolean; sizes: ProductSize[]; photos: string };
+type Initial = { name: string; priceCentavos: number; active: boolean; sizes: ProductSize[]; photos: string; productType?: string };
+
+const ONE_SIZE: ProductSize[] = [{ size: "One size", available: true }];
 
 // One form for editing a product and for adding one. Adding asks for three more things: what kind of
 // product it is, its web address (made from the name unless typed) and an optional design variant.
@@ -99,6 +102,10 @@ export function ProductForm({ productId, initial, create = false }: { productId?
   const [type, setType] = useState(v.type);
   const [customSize, setCustomSize] = useState("");
   const [active, setActive] = useState(v.active);
+  // Only apparel comes in sizes. Everything else is one size, so the form skips the Sizes step: a new product is
+  // saved as "One size" and an existing one keeps the sizes it has.
+  const sized = shelfOf(create ? type : (initial.productType ?? "")).id === "apparel";
+  const sentSizes = sized ? sizes : create ? ONE_SIZE : startSizes;
   const photosValue = photoList.filter((p) => p.status === "done" && p.url).map((p) => p.url as string).join("\n");
 
   // Give the temporary previews' memory back when the page goes away.
@@ -267,6 +274,7 @@ export function ProductForm({ productId, initial, create = false }: { productId?
           </div>
         </Card>
 
+        {sized && (
         <Card n={3} title="Sizes" note="Tap the sizes you have. Mark a size sold out to keep it listed but not orderable.">
           <div>
             <p className="text-sm font-semibold">Add a size</p>
@@ -367,12 +375,13 @@ export function ProductForm({ productId, initial, create = false }: { productId?
               <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Tap Available or Sold out to switch a size. Sold-out sizes show crossed out in the shop.</p>
               </>
             )}
-            <input type="hidden" name="sizes" value={JSON.stringify(sizes)} />
             <Err id="sizes-error">{errors.sizes}</Err>
           </div>
         </Card>
+        )}
+        <input type="hidden" name="sizes" value={JSON.stringify(sentSizes)} />
 
-        <Card n={4} title="Photos" note="Up to 6. The first photo is the one shown in the shop.">
+        <Card n={sized ? 4 : 3} title="Photos" note="Up to 6. The first photo is the one shown in the shop.">
           <div>
             <label
               htmlFor="photo-files"
